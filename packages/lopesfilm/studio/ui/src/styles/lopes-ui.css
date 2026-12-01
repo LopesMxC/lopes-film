@@ -1,0 +1,272 @@
+/* ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Lopes.Film — the look of every part (Figma "Lopes.Film — Nova interface (proposta)").
+
+   Graphite panels that float on a darker ground with a 6 px seam, round corners (8–14 px), the LOPES crimson for what is
+   picked, current or the main action. Motion is short and never bounces on the way out: the timings and curves are
+   the transitions.dev scale (written here, nothing copied), the hover and press rules the tasteskill ones (a button
+   steps up 1 px on hover and presses 1 px down at .985 on a click), the bigger moments (aurora, click spark, star
+   border, count-up, blur-in text) our own takes on React Bits' ideas in components/fx.
+
+   Only transform and opacity move; colours fade. Everything stops under "reduce motion" (system or Settings).
+   Author: Lopes.
+   ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* ── Motion tokens ── */
+:root {
+  --d-stagger: 40ms;
+  --d-micro: 80ms;
+  --d-press: 90ms;
+  --d-out: 120ms;
+  --d-quick: 150ms;
+  --d-fast: 250ms;
+  --d-medium: 350ms;
+  --d-slow: 400ms;
+  --d-very-slow: 500ms;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --lift: -1px;
+  --press-y: 1px;
+  --press-scale: 0.985;
+
+  /* corners: every rounded-* in the app reads these */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 18px;
+  --pane-radius: 12px;
+  --pane-gap: 6px;
+}
+
+/* ── Colours: dark (the default look) ── */
+html:root[data-theme='dark']:not([data-skin]) {
+  --bg-app: #0b0b0d;
+  --bg-titlebar: #0b0b0d;
+  --bg-panel: #141417;
+  --bg-raised: #1c1c21;
+  --bg-viewer: #0f0f12;
+  --dock-line: #0b0b0d;
+  --bg-field: rgba(255, 255, 255, 0.055);
+  --bg-hover: rgba(255, 255, 255, 0.065);
+  --bg-pressed: rgba(255, 255, 255, 0.11);
+  --text: #ededf0;
+  --text-muted: #9a9aa5;
+  --text-faint: #63636d;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --clip-video: #3e6fd6;
+  --clip-image: #2a87a8;
+  --clip-page: #7a5bd0;
+  --clip-text: #c8304d;
+  --clip-sticker: #2f9c6a;
+  --clip-filter: #6247c9;
+  --clip-effect: #b8327a;
+  --clip-audio: #22917f;
+  --tl-row: rgba(255, 255, 255, 0.025);
+  --tl-lane-on: rgba(255, 255, 255, 0.06);
+}
+html:root[data-theme='dark']:not([data-accent]) {
+  --accent: #e0405a;
+  --logo-fill: #efede9;
+  --accent-soft: rgba(224, 64, 90, 0.14);
+  --on-accent: #ffffff;
+  --switch-on: #c8304d;
+  --bg-selected: rgba(224, 64, 90, 0.15);
+  --bg-picked: rgba(224, 64, 90, 0.16);
+  --text-selection: rgba(224, 64, 90, 0.3);
+}
+
+/* ── Colours: light ── */
+html:root[data-theme='light']:not([data-skin]) {
+  --bg-app: #e7e6ea;
+  --bg-titlebar: #e7e6ea;
+  --bg-panel: #fbfbfc;
+  --bg-raised: #ffffff;
+  --bg-viewer: #f2f2f4;
+  --dock-line: #e7e6ea;
+  --border: rgba(18, 18, 24, 0.08);
+  --border-strong: rgba(18, 18, 24, 0.15);
+  --text: #16161a;
+  --text-muted: #5e5e66;
+  --text-faint: #8c8c94;
+}
+html:root[data-theme='light']:not([data-accent]) {
+  --accent: #b4233d;
+  --logo-fill: #1b1c1f;
+  --accent-soft: rgba(180, 35, 61, 0.12);
+  --on-accent: #ffffff;
+  --switch-on: #b4233d;
+  --bg-selected: rgba(180, 35, 61, 0.12);
+  --bg-picked: rgba(180, 35, 61, 0.13);
+  --text-selection: rgba(180, 35, 61, 0.25);
+}
+html:root[data-theme] { --tl-playhead: var(--accent); --tl-select: #ffffff; }
+html:root[data-theme='light'] { --tl-select: #16161a; }
+
+/* ── Icons: round ends, as the panels are ── */
+svg.lucide { stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── The window: panes float on the ground ── */
+.workspace-shell { background: var(--bg-app); }
+[data-titlebar] { background: var(--bg-titlebar); border-bottom: 0; }
+[data-viewer-pane], [data-workspace-layers], [data-workspace-inspector], [data-workspace-timeline] {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--pane-radius) !important;
+  background-clip: padding-box;
+  background-image: none;
+}
+.lf-pane { animation: lf-pane-in var(--d-slow) var(--ease-smooth) both; }
+[data-workspace-layers].lf-pane { animation-delay: 0ms; }
+[data-viewer-pane].lf-pane { animation-delay: var(--d-stagger); }
+[data-workspace-inspector].lf-pane { animation-delay: calc(var(--d-stagger) * 2); }
+[data-workspace-timeline].lf-pane { animation-delay: calc(var(--d-stagger) * 3); }
+@keyframes lf-pane-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Hover and press: every button, tab and linked card ── */
+html[data-theme] :is(button, [role='button'], [role='tab'], summary, a[href]) {
+  transition: background-color var(--d-out) var(--ease-ui), color var(--d-out) var(--ease-ui),
+    border-color var(--d-out) var(--ease-ui), box-shadow var(--d-out) var(--ease-ui),
+    transform var(--d-out) var(--ease-ui), opacity var(--d-out) var(--ease-ui), filter var(--d-out) var(--ease-ui);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme] :is(button, [role='button'], [role='tab'], summary):not(:disabled):not([aria-disabled='true']):not([data-no-lift]):not([class*='w-full']):not([class*='aspect-']):not([role='menuitem']):not([role='option']):not([role='treeitem']):not([role='slider']):not([data-block-id]):hover {
+    transform: translateY(var(--lift));
+    transition-duration: var(--d-quick);
+  }
+}
+html[data-theme] :is(button, [role='button'], [role='tab'], summary):not(:disabled):not([aria-disabled='true']):not([data-no-lift]):not([role='slider']):not([data-block-id]):active {
+  transform: translateY(var(--press-y)) scale(var(--press-scale));
+  transition-duration: var(--d-press);
+}
+/* rows of a list or menu: no lift, a quiet ground under the pointer */
+html[data-theme] :is([role='menuitem'], [role='option']):not([aria-disabled='true']):hover { background: var(--bg-hover); }
+html[data-theme] :is([role='menuitem'], [role='option']):not([aria-disabled='true']):active { background: var(--bg-pressed); }
+html[data-theme] [role='tab']:not([aria-selected='true']):hover { color: var(--text); }
+/* the main action: crimson, a step lighter under the pointer, a soft glow */
+html[data-theme] :is(button[data-variant='primary'], .btn-primary):not(:disabled) {
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 18px -6px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+html[data-theme] :is(button[data-variant='primary'], .btn-primary):not(:disabled):hover { filter: brightness(1.1); }
+/* switches and sliders answer with a halo */
+html[data-theme] [role='switch']:hover { box-shadow: 0 0 0 4px var(--accent-soft); }
+html[data-theme] input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px var(--accent-soft); }
+/* cards that lead somewhere lift 2 px, their picture zooms inside its frame */
+article.group:not(.pv-card) { transition: transform var(--d-quick) var(--ease-ui), box-shadow var(--d-quick) var(--ease-ui); }
+@media (hover: hover) and (pointer: fine) {
+  article.group:not(.pv-card):hover { transform: translateY(-2px); }
+  article.group:hover :is(img, video, canvas) { transform: scale(1.03); }
+}
+article.group :is(img, video, canvas) { transition: transform 600ms var(--ease-smooth); }
+/* the focus ring: keyboard only */
+html[data-theme] :focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); outline-offset: 2px; }
+
+/* ── Timeline clips: round, brighter under the pointer ── */
+[data-block-id] { border-radius: var(--radius-md); transition: filter var(--d-out) var(--ease-ui), box-shadow var(--d-quick) var(--ease-ui); }
+@media (hover: hover) and (pointer: fine) {
+  [data-block-id]:hover { filter: brightness(1.12) saturate(1.06); transition-duration: var(--d-quick); }
+}
+[data-theme] [data-playhead], [data-theme] .playhead { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* ── Things that open: menus 250 / 150 ms at .97, dialogs at .96, tooltips after an 80 ms intent delay ── */
+@keyframes lf-menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes lf-modal-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes lf-tip-in { from { opacity: 0; transform: translateY(2px) scale(0.98); } to { opacity: 1; transform: none; } }
+[role='menu'], [role='listbox'] { animation: lf-menu-in var(--d-fast) var(--ease-smooth) both; transform-origin: top center; }
+[role='dialog'] { animation: lf-modal-in var(--d-fast) var(--ease-smooth) both; }
+[role='tooltip'] { animation: lf-tip-in var(--d-quick) ease-out var(--d-micro) both; }
+
+/* ── Scrollbars: thin and round ── */
+html[data-theme] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+
+/* ── Workspaces in the top bar (components/DeckBar.tsx, variant top) ── */
+.lf-ws {
+  display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-lg);
+  background: var(--bg-panel); border: 1px solid var(--border);
+  -webkit-app-region: no-drag; app-region: no-drag;
+}
+.lf-ws-item {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  border-radius: var(--radius-md); font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: nowrap;
+}
+.lf-ws-item:hover:not(:disabled) { color: var(--text); background: var(--bg-hover); }
+.lf-ws-item[data-on] { color: var(--text); background: var(--bg-pressed); box-shadow: inset 0 0 0 1px var(--border); }
+.lf-ws-item[data-on] .lf-ws-icon { color: var(--accent); }
+.lf-ws-item:disabled { opacity: 0.38; }
+.lf-ws-icon { display: grid; place-items: center; line-height: 0; }
+@media (max-width: 1180px) { .lf-ws-label { display: none; } .lf-ws-item { padding: 0 8px; } }
+
+/* the main action of the top bar: crimson with a light that runs round its edge (our StarBorder) */
+.lf-export {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
+  border-radius: var(--radius-md); font-size: 12px; font-weight: 600; color: var(--on-accent); background: var(--accent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset, 0 6px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  overflow: hidden; -webkit-app-region: no-drag; app-region: no-drag;
+}
+.lf-export::before {
+  content: ''; position: absolute; inset: -60%; z-index: -1;
+  background: conic-gradient(from var(--lf-spin, 0deg), transparent 0 70%, rgba(255, 255, 255, 0.55) 80%, transparent 90%);
+  animation: lf-spin 4s linear infinite;
+}
+.lf-export::after { content: ''; position: absolute; inset: 1px; z-index: -1; border-radius: calc(var(--radius-md) - 1px); background: var(--accent); }
+.lf-export:hover:not(:disabled) { filter: brightness(1.1); }
+.lf-export:disabled { opacity: 0.45; }
+.lf-export:disabled::before { animation: none; opacity: 0; }
+@property --lf-spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes lf-spin { to { --lf-spin: 360deg; } }
+
+/* ── Text that arrives blurred (our BlurText) and rows that cascade in, 40 ms apart ── */
+@keyframes lf-blur-in { from { opacity: 0; filter: blur(8px); transform: translateY(12px); } to { opacity: 1; filter: none; transform: none; } }
+.lf-blur-word { display: inline-block; animation: lf-blur-in var(--d-very-slow) var(--ease-smooth) both; }
+@keyframes lf-row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lf-cascade > * { animation: lf-row-in var(--d-slow) var(--ease-smooth) both; }
+.lf-cascade > *:nth-child(2) { animation-delay: 40ms; }
+.lf-cascade > *:nth-child(3) { animation-delay: 80ms; }
+.lf-cascade > *:nth-child(4) { animation-delay: 120ms; }
+.lf-cascade > *:nth-child(5) { animation-delay: 160ms; }
+.lf-cascade > *:nth-child(6) { animation-delay: 200ms; }
+.lf-cascade > *:nth-child(7) { animation-delay: 240ms; }
+.lf-cascade > *:nth-child(n + 8) { animation-delay: 280ms; }
+
+/* the aurora behind the start pages (components/fx/Aurora.tsx) */
+.lf-aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.lf-aurora canvas { width: 100%; height: 100%; display: block; opacity: 0.9; }
+
+/* ── Settings pages: round plates (were clipped corners) ── */
+.lf-plate { position: relative; border: 1px solid var(--border); background: var(--bg-panel); border-radius: var(--radius-xl); }
+.lf-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; }
+.lf-rail-n { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; opacity: 0.55; }
+
+/* ── Reduce motion: nothing moves, colours still change ── */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(button, [role='button'], [role='tab'], summary):hover,
+  html[data-theme] :is(button, [role='button'], [role='tab'], summary):active,
+  article.group:hover, article.group:hover :is(img, video, canvas) { transform: none !important; }
+  .lf-pane, [role='menu'], [role='listbox'], [role='dialog'], [role='tooltip'], .lf-blur-word, .lf-cascade > * { animation: none !important; }
+  .lf-export::before { animation: none; opacity: 0; }
+}
+html[data-ui-motion='reduced'] .lf-export::before { animation: none; opacity: 0; }
+
+/* ── Tabs: the picked one on a raised pill, as in the Figma (not an underline) ── */
+html[data-theme] [role='tab'][aria-selected='true']:not([data-project-title-name]):not([data-titlebar] [role='tab']) {
+  background: var(--bg-pressed) !important; color: var(--text) !important; font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border) !important; border-radius: var(--radius-md);
+}
+html[data-theme] [role='tab'][aria-selected='true']:not([data-project-title-name]):not([data-titlebar] [role='tab'])::after { display: none; }
+
+/* ── Settings: one type scale inside every section (the sections were written at 14–15 px) ── */
+[data-settings] :is(.text-\[15px\], .text-\[14\.5px\]) { font-size: 13.5px; }
+[data-settings] .text-\[14px\] { font-size: 13px; }
+[data-settings] :is(.text-\[13\.5px\], .text-\[13px\]) { font-size: 12.5px; }
+[data-settings] .h-10:is(button, input, a) { height: 34px; }
+
+/* ── Panels grabbed by their header (components/QuickDock.tsx) ── */
+[data-dock-grip] { cursor: grab; }
+[data-dock-grip] :is(button, input, select, a, [role='tab'], [role='button'], [role='slider']) { cursor: pointer; }
+[data-dock-grip] input { cursor: text; }
+html[data-dock-moving] * { cursor: grabbing !important; user-select: none !important; }
