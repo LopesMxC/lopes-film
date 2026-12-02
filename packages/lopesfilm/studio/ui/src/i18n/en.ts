@@ -194,7 +194,7 @@ export const en = {
     edit: 'Edit',
     canvas: 'Canvas',
     inspector: 'Inspector',
-    export: 'Deliver',
+    export: 'Export',
   },
   agentCursor: {
     skill: { cutting: "Cutting", captions: "Captions", sound: "Sound", grading: "Grading", motion: "Motion", media: "Media", design: "Design", edit: "Edit" },
@@ -2419,6 +2419,10 @@ export const en = {
     },
   },
   timeline: {
+    detach: 'Open the timeline in its own window',
+    attach: 'Bring the timeline back',
+    away: 'The timeline is in its own window.',
+    bringBack: 'Bring it back',
     mediaMissing: 'Media not found',
     mediaMissingHint: 'The file is no longer in the project. Right-click to relink it.',
     mediaWaiting: 'Waiting',

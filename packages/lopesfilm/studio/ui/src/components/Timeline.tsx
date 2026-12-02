@@ -49,6 +49,8 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  SquareArrowOutUpRight,
+  PanelBottom,
   Volume2,
   VolumeX,
   Waves,
@@ -737,6 +739,8 @@ export interface TimelineProps {
   markerLane?: { shown: boolean; render: (lane: MarkerLaneView) => React.ReactNode };
   /** The toolbar's Add marker (left of split); M does the same. */
   onAddMarker?: () => void;
+  /** The toolbar's last button: the timeline into a window of its own (a second monitor), or, in that window, back. */
+  ownWindow?: { inIt: boolean; onToggle: () => void };
   /** The toolbar's record button (components/RecordButton): sound from the microphone, put on at the playhead. */
   recorder?: Pick<RecordButtonProps, 'now' | 'onSave'> & {
     /** The camera's recording, kept: a picture clip at `atMs` (the camera's button shows only with it). */
@@ -983,6 +987,7 @@ export const Timeline = React.memo(function Timeline({
   tracks: tracksIn,
   blockMenuExtra,
   trackMenuExtra,
+  ownWindow,
   onOrganizeTracks,
   transcribed,
   captionPick,
@@ -4285,6 +4290,14 @@ export const Timeline = React.memo(function Timeline({
         >
           <ZoomIn size={15} />
         </ToolButton>
+        {ownWindow ? <>
+          <span className="mx-0.5 h-4 w-px" style={{ background: TL.line }} />
+          <span data-timeline-own-window={ownWindow.inIt ? '1' : '0'}>
+            <ToolButton onClick={ownWindow.onToggle} label={ownWindow.inIt ? t('timeline.attach') : t('timeline.detach')}>
+              {ownWindow.inIt ? <PanelBottom size={15} /> : <SquareArrowOutUpRight size={15} />}
+            </ToolButton>
+          </span>
+        </> : null}
       </div>
 
       {/* ── Body: two columns. The head column is not inside the scroller (no scrollbar under it, no rubber-band,

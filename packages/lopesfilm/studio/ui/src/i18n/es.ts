@@ -2091,6 +2091,10 @@ export const es: Words = {
     },
   },
   timeline: {
+    detach: 'Abrir la línea de tiempo en otra ventana',
+    attach: 'Traer de vuelta la línea de tiempo',
+    away: 'La línea de tiempo está en otra ventana.',
+    bringBack: 'Traer de vuelta',
     mediaMissing: 'Medio no encontrado',
     mediaMissingHint: 'El archivo ya no está en el proyecto. Haz clic derecho para volver a vincularlo.',
     mediaWaiting: 'En espera',

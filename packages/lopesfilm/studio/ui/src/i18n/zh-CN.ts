@@ -2092,6 +2092,10 @@ export const zhCN: Words = {
     },
   },
   timeline: {
+    detach: '在单独窗口中打开时间线',
+    attach: '把时间线移回来',
+    away: '时间线在另一个窗口中。',
+    bringBack: '移回来',
     mediaMissing: '找不到媒体',
     mediaMissingHint: '该文件已不在项目中。右键点击以重新链接。',
     mediaWaiting: '等待中',

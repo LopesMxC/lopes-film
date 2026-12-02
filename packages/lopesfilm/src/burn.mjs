@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FILM_FILE, readFilmFile } from './film-doc.mjs';
 import { open } from './shared.mjs';
+import { cacheOf } from './cache-home.mjs';
 import { filmSubtitleShown } from '../studio/server/film-subtitle.mjs';
 
 const tidy = (path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
@@ -60,7 +61,6 @@ html,body{margin:0;width:${box.w}px;height:${box.h}px;overflow:hidden;background
 #subs{position:absolute;left:0;top:0;width:${box.w}px;height:${box.h}px}
 </style></head><body><div id="subs"></div><script type="module">
 import { filmSubtitleFrameHtml } from './film-subtitle.mjs';
-import { cacheOf } from './cache-home.mjs';
 const cues = ${json(cues)};
 const style = ${json({ ...style, on: true })};
 const size = { w: ${box.w}, h: ${box.h} };

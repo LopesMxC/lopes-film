@@ -2091,6 +2091,10 @@ export const ja: Words = {
     },
   },
   timeline: {
+    detach: 'タイムラインを別ウィンドウで開く',
+    attach: 'タイムラインを戻す',
+    away: 'タイムラインは別のウィンドウにあります。',
+    bringBack: '戻す',
     mediaMissing: 'メディアが見つかりません',
     mediaMissingHint: 'ファイルはプロジェクト内にもうありません。右クリックして再リンクしてください。',
     mediaWaiting: '待機中',

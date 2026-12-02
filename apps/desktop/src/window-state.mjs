@@ -21,8 +21,13 @@ export function readWindowState(dir) {
   const bounds = b && [b.x, b.y, b.width, b.height].every(finite)
     ? { x: Math.round(b.x), y: Math.round(b.y), width: Math.max(WINDOW_MIN.width, Math.round(b.width)), height: Math.max(WINDOW_MIN.height, Math.round(b.height)) }
     : null;
+  const tb = raw.timelineBounds;
   return {
     bounds,
+    /* the timeline's own window (on a second monitor, most often), where it was last */
+    timelineBounds: tb && [tb.x, tb.y, tb.width, tb.height].every(finite)
+      ? { x: Math.round(tb.x), y: Math.round(tb.y), width: Math.max(480, Math.round(tb.width)), height: Math.max(200, Math.round(tb.height)) }
+      : null,
     maximized: raw.maximized === true,
     chatWidth: finite(raw.chatWidth) ? Math.max(CHAT_MIN, Math.round(raw.chatWidth)) : CHAT_DEFAULT,
     chatOpen: raw.chatOpen !== false,

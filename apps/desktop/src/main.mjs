@@ -158,8 +158,21 @@ function saveState() {
 /** Links out of the page open in the person's browser; the page never navigates away from Studio. */
 function guard(contents, allowed) {
   contents.setWindowOpenHandler(({ url }) => {
+    /* the timeline in a window of its own (studio ui lib/timeline-window): Studio's page, framed, where it was last */
+    if (allowed(url) && new URL(url).searchParams.get('pane') === 'timeline') {
+      const fallback = { width: 1400, height: 420 };
+      const bounds = state.timelineBounds ? placeOnDisplays(state.timelineBounds, screen.getAllDisplays(), { ...state.timelineBounds }) : fallback;
+      return { action: 'allow', overrideBrowserWindowOptions: { ...bounds, minWidth: 480, minHeight: 200, title: PRODUCT_NAME, backgroundColor: BACKGROUND[theme], autoHideMenuBar: true, ...(windows ? { icon: here('../build/icon.png') } : {}) } };
+    }
     if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
+  });
+  contents.on('did-create-window', (child) => {
+    guard(child.webContents, allowed);
+    const keep = () => { if (!child.isDestroyed() && !child.isMinimized()) { state = { ...state, timelineBounds: child.getNormalBounds() }; saveState(); } };
+    child.on('moved', keep);
+    child.on('resized', keep);
+    child.on('close', keep);
   });
   contents.on('will-navigate', (event, url) => {
     if (allowed(url)) return;
@@ -1130,6 +1143,9 @@ async function start() {
 }
 
 /* a terminal's Ctrl-C, or the launcher passing one on: quit the way the menu does, so Studio writes its history */
+/* an error nothing caught in the app itself is written to the log; Electron's default was a dialog box over the app */
+process.on('uncaughtException', (e) => log(`uncaught: ${e?.stack ?? e}\n`));
+process.on('unhandledRejection', (e) => log(`unhandled rejection: ${/** @type {any} */ (e)?.stack ?? e}\n`));
 process.on('SIGINT', () => app.quit());
 process.on('SIGTERM', () => app.quit());
 app.on('activate', () => focusWindow());

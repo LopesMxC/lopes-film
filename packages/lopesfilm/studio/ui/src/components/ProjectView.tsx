@@ -170,6 +170,7 @@ import { nextOverrides, overrideOf, type OverrideGeometry, type OverrideTarget }
 import { compactScale, type MgTransform, type NodeOverride, type OverridePivot, type StageElement, type StageElementStyle, type StageGeometry } from '@/lib/stage-types';
 import { usePreviewPrefs } from '@/lib/preview-prefs';
 import { isTextField, isTypingTarget } from './typing-target';
+import { ALIVE_GONE_MS, ALIVE_MS, TIMELINE_WINDOW, sameKeys, timelineLink, timelineWindowUrl } from '@/lib/timeline-window';
 
 /** How far a caption track's translation sits above it (% of the frame): about a line. */
 const TRANSLATION_LIFT_PCT = 7;
@@ -562,6 +563,8 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
 
   /* ── transport: the sound is the clock; the picture follows it, drawn in the preview from the player's line ── */
   const player = React.useRef(new Player());
+  /* the timeline's own window (lib/timeline-window): there, the transport asks the editor's window, which plays */
+  const linkRef = React.useRef<ReturnType<typeof timelineLink> | null>(null);
   React.useEffect(() => {
     const p = player.current;
     p.onAnchor = (anchor) => preview.current?.play?.(anchor);
@@ -638,6 +641,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   }, [playing]);
 
   const seek = React.useCallback((ms: number) => {
+    if (TIMELINE_WINDOW) { linkRef.current?.post({ type: 'seek', ms }); setTimeMs(Math.max(0, ms)); return; }
     const t = Math.max(0, Math.min(ms / 1000, player.current.duration || ms / 1000));
     /* playing, it plays on from there (the preview is told the player's new line); still, the picture shows t */
     player.current.seek(t);
@@ -660,6 +664,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     shuttleRateRef.current = 0;
   }, []);
   const pause = React.useCallback(() => {
+    if (TIMELINE_WINDOW) { linkRef.current?.post({ type: 'pause' }); return; }
     stopAtRef.current = null;
     /* a picture-alone shuttle stops too */
     if (shuttleFrame.current) { cancelAnimationFrame(shuttleFrame.current); shuttleFrame.current = 0; shuttleRateRef.current = 0; }
@@ -674,6 +679,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   }, []);
   pauseRef.current = pause;
   const toggle = React.useCallback(() => {
+    if (TIMELINE_WINDOW) { linkRef.current?.post({ type: 'toggle' }); return; }
     stopShuttle();
     if (player.current.playing) { pause(); return; }
     if (!(player.current.duration > 0)) return;
@@ -720,6 +726,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   React.useEffect(() => () => { if (shuttleFrame.current) cancelAnimationFrame(shuttleFrame.current); }, []);
   /* Play range (its key, the ruler's menu): from its start, stopping at its end */
   const playRange = React.useCallback((range: FilmRange) => {
+    if (TIMELINE_WINDOW) { linkRef.current?.post({ type: 'playRange', startMs: range.startMs, endMs: range.endMs }); return; }
     pause();
     if (!(player.current.duration > 0)) return;
     seek(range.startMs);
@@ -739,6 +746,12 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
      editor, which renders whole each time, hears the time a few times a second, and once more as the scrub ends */
   const scrubTold = React.useRef(0);
   const scrubPreview = React.useCallback((ms: number) => {
+    if (TIMELINE_WINDOW) {
+      setTimeMs(Math.max(0, ms));
+      const now = performance.now();
+      if (now - scrubTold.current > 40) { scrubTold.current = now; linkRef.current?.post({ type: 'seek', ms }); }
+      return;
+    }
     pause();
     const t = Math.max(0, Math.min(ms / 1000, player.current.duration || ms / 1000));
     player.current.seek(t);
@@ -845,6 +858,68 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timelineTracks, selectedKeys]);
   const selectedIds = React.useMemo(() => selectedBlocks.map((b) => b.id), [selectedBlocks]);
+
+  /* ── the timeline in a window of its own (lib/timeline-window) ── */
+  /* the editor's window: whether the timeline is out in its window now (it says so every second) */
+  const [timelineAway, setTimelineAway] = React.useState(false);
+  const aliveAt = React.useRef(0);
+  const told = React.useRef({ seek, pause, toggle, playRange, info });
+  told.current = { seek, pause, toggle, playRange, info };
+  React.useEffect(() => {
+    const link = timelineLink(projectId, (m) => {
+      if (m.type === 'select') { if (!sameKeys(m.keys, selectedKeysRef.current)) setSelectedKeys(m.keys); return; }
+      if (TIMELINE_WINDOW) {
+        if (m.type === 'time') setTimeMs(m.ms);
+        else if (m.type === 'info') setInfo(m.info);
+        else if (m.type === 'close') window.close();
+        return;
+      }
+      if (m.type === 'alive') {
+        const back = Date.now() - aliveAt.current > ALIVE_GONE_MS;
+        aliveAt.current = Date.now();
+        setTimelineAway(true);
+        /* a window just come (or come back): what it shows starts from here */
+        if (back) {
+          if (told.current.info) link.post({ type: 'info', info: told.current.info });
+          link.post({ type: 'time', ms: timeRef.current, playing: player.current.playing });
+          link.post({ type: 'select', keys: selectedKeysRef.current });
+        }
+      } else if (m.type === 'bye') { aliveAt.current = 0; setTimelineAway(false); }
+      else if (m.type === 'seek') told.current.seek(m.ms);
+      else if (m.type === 'pause') told.current.pause();
+      else if (m.type === 'toggle') told.current.toggle();
+      else if (m.type === 'playRange') told.current.playRange({ startMs: m.startMs, endMs: m.endMs });
+    });
+    linkRef.current = link;
+    let timer: ReturnType<typeof setInterval>;
+    const bye = () => link.post({ type: 'bye' });
+    if (TIMELINE_WINDOW) {
+      link.post({ type: 'alive' });
+      timer = setInterval(() => link.post({ type: 'alive' }), ALIVE_MS);
+      window.addEventListener('pagehide', bye);
+    } else {
+      /* a window closed without a word (it crashed, the app was killed): the timeline comes back here */
+      timer = setInterval(() => { if (aliveAt.current && Date.now() - aliveAt.current > ALIVE_GONE_MS) { aliveAt.current = 0; setTimelineAway(false); } }, ALIVE_MS);
+    }
+    return () => { clearInterval(timer); if (TIMELINE_WINDOW) { window.removeEventListener('pagehide', bye); bye(); } link.close(); linkRef.current = null; };
+  }, [projectId]);
+  /* both windows tell the selection; the editor's tells where the clips are and the playhead (smooth while playing) */
+  React.useEffect(() => { linkRef.current?.post({ type: 'select', keys: selectedKeys }); }, [selectedKeys]);
+  React.useEffect(() => { if (!TIMELINE_WINDOW && timelineAway && info) linkRef.current?.post({ type: 'info', info }); }, [info, timelineAway]);
+  React.useEffect(() => {
+    if (TIMELINE_WINDOW || !timelineAway) return undefined;
+    const tell = () => linkRef.current?.post({ type: 'time', ms: player.current.time() * 1000, playing: player.current.playing });
+    tell();
+    let last = 0;
+    const unsubscribe = clock.subscribe(() => { const now = performance.now(); if (now - last >= 33) { last = now; tell(); } });
+    return () => { unsubscribe(); };
+  }, [timelineAway, timeMs, playing, clock]);
+  /** The timeline out into its own window, or (from that window) back into the editor. */
+  const toggleTimelineWindow = React.useCallback(() => {
+    if (TIMELINE_WINDOW) { window.close(); return; }
+    if (timelineAway) { linkRef.current?.post({ type: 'close' }); aliveAt.current = 0; setTimelineAway(false); return; }
+    window.open(timelineWindowUrl(), 'lopesfilm-timeline', 'popup,width=1400,height=420');
+  }, [timelineAway]);
   /* the clips of film.html among them: a caption track's cues are picked with them, and have their own inspector */
   const selectedClips = React.useMemo(() => selectedBlocks.filter((b) => !b.cue), [selectedBlocks]);
   /* the timeline's commands (⌘B, Q / W, ⌥← / →, its switches), for the keys bound here */
@@ -4864,6 +4939,112 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     facts={{ project: loaded.project, durationMs: totalMs, stage, fps: projectFps, clips: filmSummary.clips }}
     actions={{ onRename: startRename, onCoverFromFrame: coverFromFrame, onReveal: () => reveal('') }}
     onAll={() => setProjectsOpen(true)} />;
+  /* the timeline (here in its pane, or alone in its own window: lib/timeline-window) */
+  const timelineEl = (
+      <Timeline
+        ownWindow={{ inIt: TIMELINE_WINDOW || timelineAway, onToggle: toggleTimelineWindow }}
+        blockMenuExtra={timelineMenuExtra}
+        chat={timelineChat}
+        {...(hostHover ? { onHoverBlock: hoverBlock } : {})}
+        /* the range (I / O, ⇧-drag on the ruler, Play range) is Studio's own; referring it is the app's */
+        range={markedRange}
+        flashRange={flashRange}
+        onRangeChange={setMarkedRange}
+        trackMenuExtra={trackMenuExtra}
+        onOrganizeTracks={organizeTimelineTracks}
+        transcribed={transcribedSrcs}
+        captionPick={timelineCaptionPick}
+        {...(studioHost?.refer ? {
+          onReferBlocks: referBlocks, rangeRef: markedRangeRef, onReferRuler: referRuler,
+        } : {})}
+        commandsRef={timelineCommands}
+        onDuplicate={duplicateBlocks}
+        onPlayRange={playRange}
+        thumbs={shownThumbs}
+        posters={shownPosters}
+        mediaTrouble={timelineTrouble}
+        relinkCandidates={relinkCandidates}
+        onRelink={(block, path) => void relinkBlock(block, path)}
+        onViewChange={setThumbView}
+        tracks={shownTracks}
+        totalMs={totalMs}
+        timeMs={timeMs}
+        clock={playing ? clock : null}
+        playing={playing}
+        onSeek={(ms) => seek(ms)}
+        onScrubPreview={scrubPreview}
+        onScrubCommit={scrubCommit}
+        onRemove={removeBlock}
+        onRemoveMany={removeBlocks}
+        onSplit={splitBlocks}
+        onAddCaption={addCaption}
+        onDetachAudio={detachAudio}
+        onCompound={(blocks) => { void makeCompound(blocks).then((err) => { if (err) toast.showError(err); }); }}
+        onUncompound={(block) => { void breakCompound(block).then((err) => { if (err) toast.showError(err); }); }}
+        onEnterCompound={enterCompound}
+        timelines={timelineList.length ? {
+          items: timelineList,
+          onPick: (item) => { void api.openTimeline(projectId, item.folder).then((r) => (onTimeline ?? onProject)(r.project.id), (e) => toast.showError(e instanceof Error ? e.message : String(e))); },
+          onCreate: async (name, from) => {
+            try { const made = await api.createTimeline(projectId, name, from); (onTimeline ?? onProject)(made.project.id); }
+            catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
+          },
+          onRename: async (item, name) => {
+            try {
+              await api.renameTimeline(projectId, item.folder, name);
+              setTimelineList((list) => list.map((x) => (x.folder === item.folder ? { ...x, name } : x)));
+            } catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
+          },
+          onReorder: async (folders) => {
+            setTimelineList((list) => [...list.filter((x) => x.main), ...folders.map((f) => list.find((x) => x.folder === f)!).filter(Boolean)]);
+            try { await api.orderTimelines(projectId, folders); }
+            catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); void api.timelines(projectId).then((r) => setTimelineList(r.timelines), () => {}); }
+          },
+          onDelete: async (item) => {
+            try {
+              const main = loaded?.outer?.id ?? projectId;
+              /* the open one: away from it first, and a moment for its files to be let go (Windows holds a watched folder) */
+              if (item.current) { (onTimeline ?? onProject)(main); await new Promise((r) => setTimeout(r, 400)); }
+              await api.deleteTimeline(main, item.folder);
+              setTimelineList((list) => list.filter((x) => x.folder !== item.folder));
+            } catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
+          },
+        } : null}
+        crumb={loaded?.outer ? { outer: loaded.outer.name, name: loaded.outer.folder, onBack: () => (onTimeline ?? onProject)(loaded.outer!.id) } : null}
+        onEditBlocks={editBlocks}
+        onEditOps={editOps}
+        links={clipLinks}
+        fades={clipFades}
+        transitions={filmTransitions}
+        onTransition={askTransition}
+        pickedTransition={pickedTr?.key ?? null}
+        onPickTransition={pickTransition}
+        onCopy={copyBlocks}
+        onPaste={pasteAt}
+        onDropAsset={dropAsset}
+        onApplyDrop={library.applyDrop}
+        onDropFiles={dropFiles}
+        onExportBlock={openClipExport}
+        hasClipboard={clipboard.length > 0 || layerBoard != null}
+        selected={selectedIds}
+        onSelectedChange={onTimelineSelected}
+        waveUrl={waveUrl}
+        history={timelineHistory}
+        recorder={recorder}
+        {...tools.timeline}
+        /* a file dropped on a template's clip goes in its place there, without ⇧ */
+        dropInto={(b) => templateFolderOf(b.src) != null}
+        onReplaceDrop={(b, f, atMs) => { if (templateFolderOf(b.src) && atMs != null) void dropOnTemplate(b, f, atMs); else tools.timeline.onReplaceDrop(b, f as never); }}
+      />
+  );
+  /* the timeline's own window: the timeline alone, all of it (no picture, no panes; the editor's window plays) */
+  if (TIMELINE_WINDOW) {
+    return (
+      <div className="workspace-shell fixed inset-0 flex flex-col bg-[var(--bg-panel)]" data-timeline-window>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-timeline-scope="main">{value ? timelineEl : null}</div>
+      </div>
+    );
+  }
   return (
     <div className="workspace-shell flex flex-col bg-[var(--bg-app)]">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -5254,100 +5435,15 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
               <div className={`${PANE} shrink-0 bg-[var(--bg-panel)]`} data-workspace-timeline style={{ height: timelineShownHeight, order: editPrefs.timelineEdge === 'top' ? 0 : 2, ...freeStyle('timeline') }}
                 onPointerDownCapture={() => { dismissLibraryPreview.current(); if (pickedMedia) pickMedia(null); }}>
                 <div className="absolute inset-0 flex min-h-0 min-w-0 flex-col" data-timeline-scope="main" style={{ right: METERS_W }}>
-                  <Timeline
-                    blockMenuExtra={timelineMenuExtra}
-                    chat={timelineChat}
-                    {...(hostHover ? { onHoverBlock: hoverBlock } : {})}
-                    /* the range (I / O, ⇧-drag on the ruler, Play range) is Studio's own; referring it is the app's */
-                    range={markedRange}
-                    flashRange={flashRange}
-                    onRangeChange={setMarkedRange}
-                    trackMenuExtra={trackMenuExtra}
-                    onOrganizeTracks={organizeTimelineTracks}
-                    transcribed={transcribedSrcs}
-                    captionPick={timelineCaptionPick}
-                    {...(studioHost?.refer ? {
-                      onReferBlocks: referBlocks, rangeRef: markedRangeRef, onReferRuler: referRuler,
-                    } : {})}
-                    commandsRef={timelineCommands}
-                    onDuplicate={duplicateBlocks}
-                    onPlayRange={playRange}
-                    thumbs={shownThumbs}
-                    posters={shownPosters}
-                    mediaTrouble={timelineTrouble}
-                    relinkCandidates={relinkCandidates}
-                    onRelink={(block, path) => void relinkBlock(block, path)}
-                    onViewChange={setThumbView}
-                    tracks={shownTracks}
-                    totalMs={totalMs}
-                    timeMs={timeMs}
-                    clock={playing ? clock : null}
-                    playing={playing}
-                    onSeek={(ms) => seek(ms)}
-                    onScrubPreview={scrubPreview}
-                    onScrubCommit={scrubCommit}
-                    onRemove={removeBlock}
-                    onRemoveMany={removeBlocks}
-                    onSplit={splitBlocks}
-                    onAddCaption={addCaption}
-                    onDetachAudio={detachAudio}
-                    onCompound={(blocks) => { void makeCompound(blocks).then((err) => { if (err) toast.showError(err); }); }}
-                    onUncompound={(block) => { void breakCompound(block).then((err) => { if (err) toast.showError(err); }); }}
-                    onEnterCompound={enterCompound}
-                    timelines={timelineList.length ? {
-                      items: timelineList,
-                      onPick: (item) => { void api.openTimeline(projectId, item.folder).then((r) => (onTimeline ?? onProject)(r.project.id), (e) => toast.showError(e instanceof Error ? e.message : String(e))); },
-                      onCreate: async (name, from) => {
-                        try { const made = await api.createTimeline(projectId, name, from); (onTimeline ?? onProject)(made.project.id); }
-                        catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
-                      },
-                      onRename: async (item, name) => {
-                        try {
-                          await api.renameTimeline(projectId, item.folder, name);
-                          setTimelineList((list) => list.map((x) => (x.folder === item.folder ? { ...x, name } : x)));
-                        } catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
-                      },
-                      onReorder: async (folders) => {
-                        setTimelineList((list) => [...list.filter((x) => x.main), ...folders.map((f) => list.find((x) => x.folder === f)!).filter(Boolean)]);
-                        try { await api.orderTimelines(projectId, folders); }
-                        catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); void api.timelines(projectId).then((r) => setTimelineList(r.timelines), () => {}); }
-                      },
-                      onDelete: async (item) => {
-                        try {
-                          const main = loaded?.outer?.id ?? projectId;
-                          /* the open one: away from it first, and a moment for its files to be let go (Windows holds a watched folder) */
-                          if (item.current) { (onTimeline ?? onProject)(main); await new Promise((r) => setTimeout(r, 400)); }
-                          await api.deleteTimeline(main, item.folder);
-                          setTimelineList((list) => list.filter((x) => x.folder !== item.folder));
-                        } catch (e) { toast.showError(e instanceof Error ? e.message : String(e)); }
-                      },
-                    } : null}
-                    crumb={loaded?.outer ? { outer: loaded.outer.name, name: loaded.outer.folder, onBack: () => (onTimeline ?? onProject)(loaded.outer!.id) } : null}
-                    onEditBlocks={editBlocks}
-                    onEditOps={editOps}
-                    links={clipLinks}
-                    fades={clipFades}
-                    transitions={filmTransitions}
-                    onTransition={askTransition}
-                    pickedTransition={pickedTr?.key ?? null}
-                    onPickTransition={pickTransition}
-                    onCopy={copyBlocks}
-                    onPaste={pasteAt}
-                    onDropAsset={dropAsset}
-                    onApplyDrop={library.applyDrop}
-                    onDropFiles={dropFiles}
-                    onExportBlock={openClipExport}
-                    hasClipboard={clipboard.length > 0 || layerBoard != null}
-                    selected={selectedIds}
-                    onSelectedChange={onTimelineSelected}
-                    waveUrl={waveUrl}
-                    history={timelineHistory}
-                    recorder={recorder}
-                    {...tools.timeline}
-                    /* a file dropped on a template's clip goes in its place there, without ⇧ */
-                    dropInto={(b) => templateFolderOf(b.src) != null}
-                    onReplaceDrop={(b, f, atMs) => { if (templateFolderOf(b.src) && atMs != null) void dropOnTemplate(b, f, atMs); else tools.timeline.onReplaceDrop(b, f as never); }}
-                  />
+                  {timelineAway ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-[var(--text-muted)]" data-timeline-away>
+                      <span>{t('timeline.away')}</span>
+                      <button type="button" onClick={toggleTimelineWindow}
+                        className="rounded-md border border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--text)] transition hover:bg-[var(--bg-hover)]">
+                        {t('timeline.bringBack')}
+                      </button>
+                    </div>
+                  ) : timelineEl}
                 </div>
                 {/* the audio meters, beside the timeline */}
                 <div className="absolute inset-y-0 right-0"><AudioMeters levels={tools.levels} playing={playing} /></div>

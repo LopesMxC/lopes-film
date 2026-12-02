@@ -2750,6 +2750,10 @@ export const ptBR: Words = {
     },
   },
   timeline: {
+    detach: "Abrir a timeline em outra janela",
+    attach: "Trazer a timeline de volta",
+    away: "A timeline está em outra janela.",
+    bringBack: "Trazer de volta",
     mediaMissing: "Mídia não encontrada",
     mediaMissingHint: "O arquivo não está mais no projeto. Clique com o botão direito para reconectá-lo.",
     mediaWaiting: "Aguardando",

@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import doubao, { doubaoResult } from './doubao.mjs';
@@ -10,6 +10,8 @@ import { providerKey, changeSettings } from '../keys.mjs';
 import { chooseProvider } from './index.mjs';
 import { runGet } from '../get.mjs';
 import { readTranscript } from '../transcripts.mjs';
+import { modelEntry, setModelOn } from '../../../src/local-models.mjs';
+import { WHISPER } from './whisper-fallback.mjs';
 
 /* Lopes.Film's service is asked what it offers: nowhere here (a port that refuses at once) */
 process.env.LOPESFILM_API_URL ??= 'http://127.0.0.1:9';
@@ -90,12 +92,15 @@ test('native key settings honor explicit keys, environment keys and disconnect',
   assert.equal(providerKey(doubao, { ...settings, keys: { doubao: 'fake-explicit-key' } }, env).key, 'fake-explicit-key');
 });
 
-test('MP4 to fake Doubao to word-timed VTT; cache reuse, HTTP failures and uncertain requests', async () => {
-  // Retain this isolated synthetic project for inspection; never use an installed Studio or real credentials.
+test('MP4 to fake Doubao to word-timed VTT; cache reuse, HTTP failures and uncertain requests', async (t) => {
+  // An isolated synthetic project (about 1 GB of footage): removed after, it filled the disk run after run.
   const root = mkdtempSync(join(tmpdir(), 'lopesfilm-doubao-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'assets'));
   const oldHome = process.env.LOPESFILM_HOME;
   process.env.LOPESFILM_HOME = join(root, 'settings');
+  /* the service alone: Whisper here (1.1 GB fetched, run on the processor) is the fallback a failing service gets */
+  setModelOn(false, modelEntry(WHISPER));
   try {
     execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'aac', join(root, 'assets', 'speech.mp4')], { windowsHide: true });
     await changeSettings(s => { s.keys.doubao = 'fake-test-key'; s.use.asr = 'doubao'; });
@@ -146,7 +151,7 @@ test('MP4 to fake Doubao to word-timed VTT; cache reuse, HTTP failures and uncer
   }
 });
 
-test('a real mixed-language response lands a VTT whose cues contain all timed words', async () => {
+test('a real mixed-language response lands a VTT whose cues contain all timed words', async (t) => {
   // Sanitized response from the 2026-10-15 live run on synthetic Chinese/English speech with numbers.
   const text = '今天测试 AI native 价格是20元，增长20%，一共有三个视频。';
   const tokens = [
@@ -161,9 +166,12 @@ test('a real mixed-language response lands a VTT whose cues contain all timed wo
     words: tokens.map(([text, start_time, end_time]) => ({ text, start_time, end_time })),
   }] } };
   const root = mkdtempSync(join(tmpdir(), 'lopesfilm-doubao-mixed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'assets'));
   const oldHome = process.env.LOPESFILM_HOME, oldReply = reply;
   process.env.LOPESFILM_HOME = join(root, 'settings');
+  /* the service alone: Whisper here (1.1 GB fetched, run on the processor) is the fallback a failing service gets */
+  setModelOn(false, modelEntry(WHISPER));
   try {
     execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=9', '-c:a', 'aac', join(root, 'assets', 'speech.mp4')], { windowsHide: true });
     await changeSettings(s => { s.keys.doubao = 'fake-test-key'; s.use.asr = 'doubao'; });

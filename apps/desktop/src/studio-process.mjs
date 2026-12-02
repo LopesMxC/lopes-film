@@ -19,8 +19,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { startStudio } from 'lopesfilm/studio';
+import { keepStudioAlive, startStudio } from 'lopesfilm/studio';
 import { launch } from 'lopesfilm/host';
+
+/* nothing uncaught ends the app's Studio over a file Windows holds (it had no handler at all: Node's default ended it) */
+keepStudioAlive();
 
 const parent = process.parentPort;
 const send = (message) => parent.postMessage(message);

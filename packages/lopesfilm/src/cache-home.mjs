@@ -8,7 +8,7 @@
  * Author: Lopes.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rm } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { studioHomeDir } from './locations.mjs';
@@ -31,12 +31,13 @@ const localBase = (/** @type {NodeJS.ProcessEnv} */ env) => (process.platform ==
   : join(studioHomeDir() || join(homedir(), '.lopesfilm'), 'project-cache'));
 
 /**
- * The cache folder of the project at `root` (its `.film/cache`, or one on this computer when the project is synced).
- * LOPESFILM_CACHE_IN_PROJECT=1 keeps it in the project always.
+ * The cache folder of the project at `root`: its `.film/cache`. Only with LOPESFILM_CACHE_LOCAL=1 does a synced
+ * project's cache go to this computer. That was the default for a while and every synced project then built all its
+ * proxies and frames again in the new place: tens of GB written, memory and disk full.
  * @param {string} root @param {NodeJS.ProcessEnv} [env]
  */
 export function cacheOf(root, env = process.env) {
-  if (env.LOPESFILM_CACHE_IN_PROJECT !== '1' && inSyncedFolder(root, env)) {
+  if (env.LOPESFILM_CACHE_LOCAL === '1' && inSyncedFolder(root, env)) {
     return join(localBase(env), createHash('sha1').update(resolve(root).toLowerCase()).digest('hex').slice(0, 12));
   }
   return join(root, '.film', 'cache');
@@ -56,4 +57,13 @@ export function adoptOldCache(root, env = process.env) {
     const from = join(old, name), to = join(now, name);
     try { if (!existsSync(to) && existsSync(from)) { mkdirSync(now, { recursive: true }); copyFileSync(from, to); } } catch { /* a cache: made again */ }
   }
+}
+
+/**
+ * The caches those versions built on this computer, removed in the background (all of it can be made again, and the
+ * projects use their own `.film/cache` again). Nothing when LOPESFILM_CACHE_LOCAL=1. @param {NodeJS.ProcessEnv} [env]
+ */
+export function dropLocalCaches(env = process.env) {
+  if (env.LOPESFILM_CACHE_LOCAL === '1') return;
+  rm(localBase(env), { recursive: true, force: true, maxRetries: 3 }, () => { /* a file still held: next start */ });
 }

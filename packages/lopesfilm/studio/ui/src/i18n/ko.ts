@@ -2088,6 +2088,10 @@ export const ko: Words = {
     },
   },
   timeline: {
+    detach: '타임라인을 별도 창으로 열기',
+    attach: '타임라인 되돌리기',
+    away: '타임라인이 다른 창에 있습니다.',
+    bringBack: '되돌리기',
     mediaMissing: '미디어를 찾을 수 없음',
     mediaMissingHint: '파일이 더 이상 프로젝트에 없습니다. 마우스 오른쪽 버튼을 클릭해 다시 연결하세요.',
     mediaWaiting: '대기 중',

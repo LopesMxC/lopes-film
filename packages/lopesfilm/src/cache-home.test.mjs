@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { cacheOf, inSyncedFolder } from './cache-home.mjs';
 
-test('a project in a synced folder keeps its cache on this computer; any other keeps it in .film/cache', () => {
-  const env = { LOCALAPPDATA: '/local' };
+test('every project keeps its cache in .film/cache; a synced one goes to this computer only when asked', () => {
+  assert.equal(cacheOf('/home/u/OneDrive/Videos/film', { LOCALAPPDATA: '/local' }), join('/home/u/OneDrive/Videos/film', '.film', 'cache'));
+  const env = { LOCALAPPDATA: '/local', LOPESFILM_CACHE_LOCAL: '1' };
   assert.equal(inSyncedFolder('/home/u/OneDrive/Videos/film', env), true);
   assert.equal(inSyncedFolder('/home/u/OneDrive - Verkz/film', env), true);
   assert.equal(inSyncedFolder('/home/u/Dropbox/film', env), true);
@@ -15,7 +16,6 @@ test('a project in a synced folder keeps its cache on this computer; any other k
   assert.ok(!synced.includes('OneDrive'), synced);
   assert.equal(synced, cacheOf('/home/u/OneDrive/Videos/film', env), 'the same folder every time');
   assert.notEqual(synced, cacheOf('/home/u/OneDrive/Videos/other', env));
-  assert.equal(cacheOf('/home/u/OneDrive/x', { ...env, LOPESFILM_CACHE_IN_PROJECT: '1' }), join('/home/u/OneDrive/x', '.film', 'cache'));
 });
 
 test('a synced project brings its poster and length from its old cache once', async () => {
@@ -26,7 +26,7 @@ test('a synced project brings its poster and length from its old cache once', as
   const root = join(base, 'OneDrive', 'film');
   mkdirSync(join(root, '.film', 'cache'), { recursive: true });
   writeFileSync(join(root, '.film', 'cache', 'film-duration.json'), '{"duration":3}');
-  const env = { LOCALAPPDATA: join(base, 'local') };
+  const env = { LOCALAPPDATA: join(base, 'local'), LOPESFILM_CACHE_LOCAL: '1' };
   adoptOldCache(root, env);
   const { cacheOf } = await import('./cache-home.mjs');
   assert.equal(readFileSync(join(cacheOf(root, env), 'film-duration.json'), 'utf8'), '{"duration":3}');

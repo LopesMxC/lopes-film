@@ -526,7 +526,7 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
   /* `--via` names one: when it cannot, it says why (no such provider, not this verb, no key) */
   /* transcripts: Whisper large-v3-turbo on this computer comes first; the online service (Voice Studio, ...) only when the
      person chose it in Settings → Services, or names it with --via */
-  const whisperFirst = verb === 'asr' && !via && settings.asrService !== true;
+  const whisperFirst = verb === 'asr' && !via && settings.asrService !== true && !settings.use?.asr;
   let provider = whisperFirst ? null : await chooseProvider(/** @type {Verb} */ (verb), { via: via ?? null, settings }).catch((e) => { throw usage(e.message); });
   const said = /** @type {string[]} */ ([]);
   /* captions need no service: with none chosen (or none working) they are made on this computer by Whisper */

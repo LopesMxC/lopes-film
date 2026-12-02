@@ -248,3 +248,6 @@ export const Sticker = icon('Sticker', p('M4 4h16v10l-6 6H4zM14 20v-6h6'));
 export const Presentation = icon('Presentation', p('M3 4h18v12H3zM12 16v4M8 20h8M7 12V9M11 12V7M15 12v-3'));
 export const Orbit = icon('Orbit', p('M12 9l3 3-3 3-3-3zM4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3'));
 export const Brush = icon('Brush', p('M20 4L10 14M9 13l3 3c0 3-2 5-6 5 1-1 1-3 0-5 0-2 1-3 3-3z'));
+/* the timeline out into a window of its own (a second monitor), and back into the editor's bottom */
+export const SquareArrowOutUpRight = icon('SquareArrowOutUpRight', p('M11 4H4v16h16v-7M14 4h6v6M20 4l-9 9'));
+export const PanelBottom = icon('PanelBottom', p('M4 4h16v16H4zM4 15h16'));

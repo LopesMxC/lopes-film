@@ -64,6 +64,8 @@ import { BUILT_IN, fetchItem, libraryFavorites, libraryFileFetched, libraryIndex
 import { SavedError, TEXT_COMPONENT, TEXT_OWN_FONTS, bundlePoster, libraryPath, libraryRel, libraryRoot as savedLibrary, listLibrary, bringClip, saveClip, saveFile, saveGroup, takeSaved } from './saved.mjs';
 import { FILM_FILE, clipKind, isPage } from '../../src/film-doc.mjs';
 import { startEngineUpdates } from './engine-updates.mjs';
+import { dropLocalCaches } from '../../src/cache-home.mjs';
+export { keepStudioAlive } from './keep-alive.mjs';
 import { listenLocal } from '../../src/host.mjs';
 import { captionTrackRoutes } from './caption-tracks.mjs';
 import { moveToTrash } from './trash.mjs';
@@ -131,6 +133,7 @@ export function desktopInstaller(os, arch, base = DESKTOP_FILES) {
  */
 export async function startStudio({ port = 4747, key, openBrowser = systemBrowser, advertise = false, onQuit, stays = false, editorDir = EDITOR_DIR, working = () => [], askAgent } = {}) {
   void refreshCommunity();
+  dropLocalCaches();
   let COOKIE = cookieName(port);
   let FRAMED = framedCookieName(port);
   /** The key from either session cookie. */
