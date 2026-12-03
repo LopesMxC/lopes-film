@@ -51,6 +51,12 @@ import {
   ZoomOut,
   SquareArrowOutUpRight,
   PanelBottom,
+  SplitAll,
+  TrimStart,
+  TrimEnd,
+  RippleDelete,
+  MarkIn,
+  MarkOut,
   Volume2,
   VolumeX,
   Waves,
@@ -739,6 +745,8 @@ export interface TimelineProps {
   markerLane?: { shown: boolean; render: (lane: MarkerLaneView) => React.ReactNode };
   /** The toolbar's Add marker (left of split); M does the same. */
   onAddMarker?: () => void;
+  /** The toolbar's In / Out: the range marked at the playhead (I / O), as the keys do. */
+  onMark?: (edge: 'in' | 'out') => void;
   /** The toolbar's last button: the timeline into a window of its own (a second monitor), or, in that window, back. */
   ownWindow?: { inIt: boolean; onToggle: () => void };
   /** The toolbar's record button (components/RecordButton): sound from the microphone, put on at the playhead. */
@@ -799,6 +807,8 @@ export interface TimelineCommands {
   splitAll: () => void;
   /** ⌘X: copy the selected clips, then delete them (as ⌫ does: with the magnet the main track closes up). */
   cut: () => void;
+  /** ⇧⌫: delete the selected clips and close the gap they leave (a ripple delete). */
+  rippleDelete: () => void;
   /** ⌥← / ⌥→: move the selected clips `frames` frames, stopping against a clip in the way. */
   nudge: (frames: number) => void;
   overwriteTrackDown: () => void;
@@ -988,6 +998,7 @@ export const Timeline = React.memo(function Timeline({
   blockMenuExtra,
   trackMenuExtra,
   ownWindow,
+  onMark,
   onOrganizeTracks,
   transcribed,
   captionPick,
@@ -3797,6 +3808,10 @@ export const Timeline = React.memo(function Timeline({
         onCopy?.(clips);
         void magnetRemove(clips);
       },
+      rippleDelete: () => {
+        const clips = picked().filter((b) => b.loc);
+        if (clips.length) void rippleRemove(clips);
+      },
       nudge: (frames) => {
         const ids = picked().flatMap((b) => (b.clipId ? [b.clipId] : []));
         if (!ids.length) return;
@@ -4141,6 +4156,8 @@ export const Timeline = React.memo(function Timeline({
       {/* ── Toolbar: mode (select / split) · undo / redo / history · split · status · the switches · zoom · subtitles ── */}
       <div
         ref={toolbarRef}
+        /* its empty stretches are a handle too: dragged out of the window, the timeline opens in one of its own */
+        data-dock-grip={ownWindow && !ownWindow.inIt ? 'timeline' : undefined}
         className="@container relative flex h-[34px] shrink-0 items-center gap-1.5 border-b px-2"
         style={{ background: TL.head, borderColor: TL.line }}
       >
@@ -4191,7 +4208,7 @@ export const Timeline = React.memo(function Timeline({
             <Scissors size={16} />
           </ToolButton>
         ) : null}
-        {onSplit ? <EditToolsMenu run={ownCommands} disabled={!playable} hasSelection={selectedBlocks.length > 0} /> : null}
+        {onSplit ? <EditToolsMenu run={ownCommands} disabled={!playable} hasSelection={selectedBlocks.length > 0} onMark={onMark} /> : null}
         {/* the middle is for status: "Editing source…" and errors (not among the tools, where it would look like one) */}
         <div className="flex min-w-0 flex-1 items-center justify-center">
           {crumb && !(dropBusy || drag.saving || dropError || drag.error || notice) ? (
@@ -5174,17 +5191,19 @@ function RulerRefer({ hoverMs, draft, pxPerMs, widthPx }: { hoverMs: number | nu
  * trims, closing a gap, linking, selecting a side, nudging, cutting, the whole film in view), so the toolbar offers
  * what the keys do. Those that need clips selected wait, disabled, until some are.
  */
-function EditToolsMenu({ run, disabled, hasSelection }: { run: React.MutableRefObject<TimelineCommands | null>; disabled: boolean; hasSelection: boolean }) {
+function EditToolsMenu({ run, disabled, hasSelection, onMark }: { run: React.MutableRefObject<TimelineCommands | null>; disabled: boolean; hasSelection: boolean; onMark?: (edge: 'in' | 'out') => void }) {
   const t = useT();
+  const keyHint = useKeyHint();
   const [open, setOpen] = React.useState(false);
-  type Item = { id: string; label: string; icon: React.ReactNode; needs?: 'selection'; go: (c: TimelineCommands) => void } | 'line';
+  type Item = { id: string; label: string; icon: React.ReactNode; needs?: 'selection'; hint?: string; go: (c: TimelineCommands) => void } | 'line';
   /* the editing tools in the bar itself, one click each; the wrench keeps the rest */
   const direct: Exclude<Item, 'line'>[] = [
-    { id: 'split-all', label: t('timeline.tools.splitAll'), icon: <SplitSquareHorizontal size={16} />, go: (c) => c.splitAll() },
-    { id: 'trim-start', label: t('timeline.tools.rippleTrimStart'), icon: <ChevronsRight size={16} />, go: (c) => c.rippleTrimStart() },
-    { id: 'trim-end', label: t('timeline.tools.rippleTrimEnd'), icon: <ChevronsLeft size={16} />, go: (c) => c.rippleTrimEnd() },
+    { id: 'split-all', label: t('timeline.tools.splitAll'), icon: <SplitAll size={16} />, hint: keyHint('split-all'), go: (c) => c.splitAll() },
+    { id: 'trim-start', label: t('timeline.tools.rippleTrimStart'), icon: <TrimStart size={16} />, hint: keyHint('ripple-start'), go: (c) => c.rippleTrimStart() },
+    { id: 'trim-end', label: t('timeline.tools.rippleTrimEnd'), icon: <TrimEnd size={16} />, hint: keyHint('ripple-end'), go: (c) => c.rippleTrimEnd() },
+    { id: 'ripple-delete', label: t('timeline.tools.rippleDelete'), icon: <RippleDelete size={16} />, needs: 'selection', hint: keyHint('ripple-delete'), go: (c) => c.rippleDelete() },
     { id: 'close-gap', label: t('timeline.tools.closeGap'), icon: <Minimize2 size={16} />, go: (c) => c.closeGap() },
-    { id: 'cut', label: t('timeline.tools.cut'), icon: <ClipboardX size={16} />, needs: 'selection', go: (c) => c.cut() },
+    { id: 'cut', label: t('timeline.tools.cut'), icon: <ClipboardX size={16} />, needs: 'selection', hint: keyHint('cut'), go: (c) => c.cut() },
     { id: 'link', label: t('timeline.tools.link'), icon: <Link2 size={16} />, needs: 'selection', go: (c) => c.link() },
     { id: 'unlink', label: t('timeline.tools.unlink'), icon: <Link2Off size={16} />, needs: 'selection', go: (c) => c.unlink() },
     { id: 'overwrite-down', label: t('timeline.tools.overwriteDown'), icon: <ArrowDownToLine size={16} />, needs: 'selection', go: (c) => c.overwriteTrackDown() },
@@ -5206,12 +5225,16 @@ function EditToolsMenu({ run, disabled, hasSelection }: { run: React.MutableRefO
   return (
     <>
     {direct.map((item) => (
-      <ToolButton key={item.id} label={item.label}
+      <ToolButton key={item.id} label={item.label} hint={item.hint}
         disabled={disabled || (item.needs === 'selection' && !hasSelection)}
         onClick={() => { const c = run.current; if (c) item.go(c); }}>
         {item.icon}
       </ToolButton>
     ))}
+    {onMark ? <>
+      <ToolButton label={t('timeline.tools.markIn')} hint={keyHint('mark-in')} disabled={disabled} onClick={() => onMark('in')}><MarkIn size={16} /></ToolButton>
+      <ToolButton label={t('timeline.tools.markOut')} hint={keyHint('mark-out')} disabled={disabled} onClick={() => onMark('out')}><MarkOut size={16} /></ToolButton>
+    </> : null}
     <Popover
       open={open}
       onOpenChange={setOpen}

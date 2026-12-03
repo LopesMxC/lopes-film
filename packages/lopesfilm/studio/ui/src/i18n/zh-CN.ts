@@ -2092,6 +2092,7 @@ export const zhCN: Words = {
     },
   },
   timeline: {
+    dropToDetach: '松开即可在单独窗口中打开时间线',
     detach: '在单独窗口中打开时间线',
     attach: '把时间线移回来',
     away: '时间线在另一个窗口中。',

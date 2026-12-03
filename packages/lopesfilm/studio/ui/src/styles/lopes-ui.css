@@ -171,7 +171,7 @@ html[data-theme] :focus-visible { outline: 2px solid color-mix(in srgb, var(--ac
 @media (hover: hover) and (pointer: fine) {
   [data-block-id]:hover { filter: brightness(1.12) saturate(1.06); transition-duration: var(--d-quick); }
 }
-[data-theme] [data-playhead], [data-theme] .playhead { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* (no glow round the playhead: a blurred shadow that moves every frame of playback was painted again every frame) */
 
 /* ── Things that open: menus 250 / 150 ms at .97, dialogs at .96, tooltips after an 80 ms intent delay ── */
 @keyframes lf-menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
@@ -210,15 +210,15 @@ html[data-theme] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, 
 }
 .lf-export::before {
   content: ''; position: absolute; inset: -60%; z-index: -1;
-  background: conic-gradient(from var(--lf-spin, 0deg), transparent 0 70%, rgba(255, 255, 255, 0.55) 80%, transparent 90%);
-  animation: lf-spin 4s linear infinite;
+  background: conic-gradient(transparent 0 70%, rgba(255, 255, 255, 0.55) 80%, transparent 90%);
+  /* turned, not repainted: an animated gradient angle was painted again every frame, all the time the app was open */
+  animation: lf-turn 4s linear infinite; will-change: transform;
 }
 .lf-export::after { content: ''; position: absolute; inset: 1px; z-index: -1; border-radius: calc(var(--radius-md) - 1px); background: var(--accent); }
 .lf-export:hover:not(:disabled) { filter: brightness(1.1); }
 .lf-export:disabled { opacity: 0.45; }
 .lf-export:disabled::before { animation: none; opacity: 0; }
-@property --lf-spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes lf-spin { to { --lf-spin: 360deg; } }
+@keyframes lf-turn { to { transform: rotate(360deg); } }
 
 /* ── Text that arrives blurred (our BlurText) and rows that cascade in, 40 ms apart ── */
 @keyframes lf-blur-in { from { opacity: 0; filter: blur(8px); transform: translateY(12px); } to { opacity: 1; filter: none; transform: none; } }
@@ -270,3 +270,11 @@ html[data-theme] [role='tab'][aria-selected='true']:not([data-project-title-name
 [data-dock-grip] :is(button, input, select, a, [role='tab'], [role='button'], [role='slider']) { cursor: pointer; }
 [data-dock-grip] input { cursor: text; }
 html[data-dock-moving] * { cursor: grabbing !important; user-select: none !important; }
+
+/* ── Light mode (Settings → Interface; on by itself without a graphics card of its own, lib/ui-prefs.ts) ──
+   what a chip built into the processor pays for every frame goes: blur behind panels, glows and shadows that move,
+   the brighter clip under the pointer, the hover lift (its animations are off with data-ui-motion='reduced') */
+html[data-light] *, html[data-light] *::before, html[data-light] *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-light] [data-block-id], html[data-light] [data-block-id]:hover { filter: none !important; box-shadow: none !important; }
+html[data-light] .lf-export::before { display: none; }
+html[data-light] :is(button, [role='button'], [role='tab'], summary):hover { transform: none !important; }

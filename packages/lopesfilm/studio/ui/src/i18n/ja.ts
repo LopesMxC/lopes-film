@@ -2091,6 +2091,7 @@ export const ja: Words = {
     },
   },
   timeline: {
+    dropToDetach: '離すとタイムラインを別ウィンドウで開きます',
     detach: 'タイムラインを別ウィンドウで開く',
     attach: 'タイムラインを戻す',
     away: 'タイムラインは別のウィンドウにあります。',

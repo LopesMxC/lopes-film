@@ -2091,6 +2091,7 @@ export const es: Words = {
     },
   },
   timeline: {
+    dropToDetach: 'Suelta para abrir la línea de tiempo en otra ventana',
     detach: 'Abrir la línea de tiempo en otra ventana',
     attach: 'Traer de vuelta la línea de tiempo',
     away: 'La línea de tiempo está en otra ventana.',

@@ -309,3 +309,18 @@ test('a browser shows a paused video\'s frame once sought; one that never presen
     await browser.close();
   }
 });
+
+test('the headless browser is looked for in its folder, not started', async () => {
+  const { mkdtempSync, mkdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { browserInstalled } = await import('./host.mjs');
+  const local = mkdtempSync(join(tmpdir(), 'lf-pw-'));
+  assert.equal(browserInstalled({ LOCALAPPDATA: local }, 'win32'), false);
+  const { readFileSync } = await import('node:fs');
+  const { createRequire } = await import('node:module');
+  const pkg = createRequire(import.meta.url).resolve('playwright-core/package.json');
+  const rev = JSON.parse(readFileSync(join(pkg, '..', 'browsers.json'), 'utf8')).browsers.find((b) => b.name === 'chromium-headless-shell').revision;
+  mkdirSync(join(local, 'ms-playwright', `chromium_headless_shell-${rev}`), { recursive: true });
+  assert.equal(browserInstalled({ LOCALAPPDATA: local }, 'win32'), true);
+});

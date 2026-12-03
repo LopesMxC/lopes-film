@@ -20,7 +20,6 @@ export function ClickSpark(): React.JSX.Element {
       canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    size();
     const tick = (now: number) => {
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       sparks = sparks.filter((s) => now - s.born < LIFE);
@@ -41,6 +40,7 @@ export function ClickSpark(): React.JSX.Element {
       }
       ctx.globalAlpha = 1;
       raf = sparks.length ? requestAnimationFrame(tick) : 0;
+      if (!raf) canvas.style.display = 'none';
     };
     const onClick = (event: MouseEvent) => {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.uiMotion === 'reduced') return;
@@ -48,11 +48,11 @@ export function ClickSpark(): React.JSX.Element {
       if (!target || (target as HTMLButtonElement).disabled) return;
       const now = performance.now();
       for (let i = 0; i < COUNT; i += 1) sparks.push({ x: event.clientX, y: event.clientY, a: (Math.PI * 2 * i) / COUNT, born: now });
-      if (!raf) raf = requestAnimationFrame(tick);
+      /* the canvas is there only while a burst is: a window-sized layer kept for nothing costs every frame */
+      if (!raf) { canvas.style.display = 'block'; size(); raf = requestAnimationFrame(tick); }
     };
     addEventListener('click', onClick, true);
-    addEventListener('resize', size);
-    return () => { cancelAnimationFrame(raf); removeEventListener('click', onClick, true); removeEventListener('resize', size); };
+    return () => { cancelAnimationFrame(raf); removeEventListener('click', onClick, true); };
   }, []);
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[10200]" style={{ width: '100vw', height: '100vh' }} />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[10200]" style={{ width: '100vw', height: '100vh', display: 'none' }} />;
 }

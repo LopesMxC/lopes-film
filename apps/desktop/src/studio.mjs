@@ -73,11 +73,14 @@ function fork({ port, env, onOpen, onBrowser, onAsk, log }) {
     child.stdout?.on('data', (d) => log(String(d)));
     child.stderr?.on('data', (d) => log(String(d)));
     const timer = setTimeout(() => { child.kill(); reject(new Error('Studio did not start in time')); }, START_WAIT_MS);
+    const forkedAt = Date.now();
     let settled = false;
     child.on('message', (message) => {
       if (message?.type === 'ready' && !settled) {
         settled = true;
         clearTimeout(timer);
+        /* how long a start takes, for a slow one to be seen in the log */
+        log(`Studio ready in ${Date.now() - forkedAt} ms (app up ${Math.round(process.uptime() * 1000)} ms)\n`);
         resolve({ origin: message.origin, filmOrigin: message.filmOrigin, key: message.key, child });
       } else if (message?.type === 'failed' && !settled) {
         settled = true;

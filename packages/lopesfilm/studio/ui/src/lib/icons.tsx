@@ -251,3 +251,10 @@ export const Brush = icon('Brush', p('M20 4L10 14M9 13l3 3c0 3-2 5-6 5 1-1 1-3 0
 /* the timeline out into a window of its own (a second monitor), and back into the editor's bottom */
 export const SquareArrowOutUpRight = icon('SquareArrowOutUpRight', p('M11 4H4v16h16v-7M14 4h6v6M20 4l-9 9'));
 export const PanelBottom = icon('PanelBottom', p('M4 4h16v16H4zM4 15h16'));
+/* the editing tools of the timeline's bar: cut every track, trim to the playhead, ripple delete, mark in and out */
+export const SplitAll = icon('SplitAll', p('M12 3v18M4 6h5M15 6h5M4 12h5M15 12h5M4 18h5M15 18h5'));
+export const TrimStart = icon('TrimStart', p('M10 4v16M14 8h6v8h-6M4 12h4M6 10l2 2-2 2'));
+export const TrimEnd = icon('TrimEnd', p('M14 4v16M10 8H4v8h6M20 12h-4M18 10l-2 2 2 2'));
+export const RippleDelete = icon('RippleDelete', p('M3 8h6v8H3zM15 8h6v8h-6M9 12h6M11 10l-2 2 2 2'));
+export const MarkIn = icon('MarkIn', p('M9 4H6v16h3M12 12h7M16 9l3 3-3 3'));
+export const MarkOut = icon('MarkOut', p('M15 4h3v16h-3M12 12H5M8 9l-3 3 3 3'));

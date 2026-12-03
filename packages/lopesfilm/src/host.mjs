@@ -7,7 +7,8 @@ import { createServer } from 'node:http';
 import { pipeline } from 'node:stream';
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
 import { DEFAULT_STAGE, FILM_FILE, readFilmFile } from './film-doc.mjs';
 import { readableLink, referenceSource } from './media-links.mjs';
@@ -419,6 +420,27 @@ export async function launch({ headed = false, channel = headed ? 'chromium' : n
   LIVE.add(browser);
   browser.on('disconnected', () => LIVE.delete(browser));
   return browser;
+}
+
+/**
+ * Whether the headless browser this Playwright wants is on the computer, read from its folder, without starting one.
+ * Starting one to see (on Windows, each start tries Vulkan and Direct3D and plays a video) cost every app start
+ * seconds and a browser's memory.
+ * @param {NodeJS.ProcessEnv} [env] @param {NodeJS.Platform} [platform]
+ */
+export function browserInstalled(env = process.env, platform = process.platform) {
+  try {
+    const pkg = createRequire(import.meta.url).resolve('playwright-core/package.json');
+    const shell = JSON.parse(readFileSync(join(dirname(pkg), 'browsers.json'), 'utf8')).browsers.find((b) => b.name === 'chromium-headless-shell');
+    const own = env.PLAYWRIGHT_BROWSERS_PATH;
+    const home = env.HOME ?? env.USERPROFILE ?? '';
+    const base = own && own !== '0' ? own
+      : own === '0' ? join(dirname(pkg), '.local-browsers')
+      : platform === 'win32' ? join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'ms-playwright')
+      : platform === 'darwin' ? join(home, 'Library', 'Caches', 'ms-playwright')
+      : join(env.XDG_CACHE_HOME ?? join(home, '.cache'), 'ms-playwright');
+    return Boolean(shell) && existsSync(join(base, `chromium_headless_shell-${shell.revision}`));
+  } catch { return false; }
 }
 
 /** A renderer string that is not a GPU: WebGL drawn on the CPU. Windows' WARP is one: "Microsoft Basic Render Driver". */

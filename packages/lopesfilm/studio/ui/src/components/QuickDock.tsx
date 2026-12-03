@@ -30,14 +30,22 @@ const CONTROL = 'button, input, select, textarea, a, [role="tab"], [role="button
  * pixels lifts it, the place it would go is lit (beside a panel, in its place, or along the window's edge), and letting
  * go puts it there, kept as the workspace's own. Escape or a release outside drops nothing. Author: Lopes.
  */
-export function QuickDock({ enabled, onMove }: { enabled: boolean; onMove: (panel: DockPanel, target: DockPanel | 'root', edge: DockEdge) => void }) {
+export function QuickDock({ enabled, onMove, onOut }: {
+  enabled: boolean;
+  onMove: (panel: DockPanel, target: DockPanel | 'root', edge: DockEdge) => void;
+  /** A panel let go outside the window (the timeline: into a window of its own, on another monitor). */
+  onOut?: (panel: DockPanel) => boolean;
+}) {
   const t = useT();
-  const [moving, setMoving] = React.useState<{ panel: DockPanel; x: number; y: number; drop: ReturnType<typeof dockDropAt> } | null>(null);
-  const live = React.useRef({ enabled, onMove });
-  live.current = { enabled, onMove };
+  const [moving, setMoving] = React.useState<{ panel: DockPanel; x: number; y: number; drop: ReturnType<typeof dockDropAt>; out?: boolean } | null>(null);
+  const live = React.useRef({ enabled, onMove, onOut });
+  live.current = { enabled, onMove, onOut };
   React.useEffect(() => {
     let press: { panel: DockPanel; x: number; y: number; id: number; active: boolean } | null = null;
     const root = (): DockRect => ({ left: 0, top: TOP_BAR_H, width: innerWidth, height: Math.max(0, innerHeight - TOP_BAR_H) });
+    /* past the window's edge (towards another monitor): only a panel that can live in a window of its own goes there */
+    const outside = (e: PointerEvent, panel: DockPanel) => panel === 'timeline' && Boolean(live.current.onOut)
+      && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth - 1 || e.clientY >= innerHeight - 1);
     const end = () => { press = null; setMoving(null); document.body.style.cursor = ''; document.documentElement.removeAttribute('data-dock-moving'); };
     const down = (e: PointerEvent) => {
       if (!live.current.enabled || e.button !== 0 || !(e.target instanceof Element)) return;
@@ -50,14 +58,17 @@ export function QuickDock({ enabled, onMove }: { enabled: boolean; onMove: (pane
       if (!press.active && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
       if (!press.active) { press.active = true; document.body.style.cursor = 'grabbing'; document.documentElement.setAttribute('data-dock-moving', ''); getSelection()?.removeAllRanges(); }
       e.preventDefault();
-      setMoving({ panel: press.panel, x: e.clientX, y: e.clientY, drop: dockDropAt(panelsNow(), root(), e.clientX, e.clientY, press.panel) });
+      const out = outside(e, press.panel);
+      setMoving({ panel: press.panel, x: e.clientX, y: e.clientY, drop: out ? null : dockDropAt(panelsNow(), root(), e.clientX, e.clientY, press.panel), out });
     };
     const up = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return;
       const was = press;
-      const at = was.active ? dockDropAt(panelsNow(), root(), e.clientX, e.clientY, was.panel) : null;
+      const out = was.active && outside(e, was.panel);
+      const at = was.active && !out ? dockDropAt(panelsNow(), root(), e.clientX, e.clientY, was.panel) : null;
       end();
-      if (at) live.current.onMove(was.panel, at.target, at.edge);
+      if (out) live.current.onOut?.(was.panel);
+      else if (at) live.current.onMove(was.panel, at.target, at.edge);
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && press?.active) { e.preventDefault(); e.stopPropagation(); end(); } };
     window.addEventListener('pointerdown', down, true);
@@ -89,9 +100,9 @@ export function QuickDock({ enabled, onMove }: { enabled: boolean; onMove: (pane
         </div>
       ) : null}
       <div className="absolute flex items-center gap-2 rounded-[10px] border border-[var(--accent)] bg-[var(--bg-raised)] px-3 py-2 text-[12px] font-medium text-[var(--text)] shadow-[var(--shadow-lg)]"
-        style={{ left: moving.x + 14, top: moving.y + 12 }}>
+        style={{ left: Math.min(Math.max(8, moving.x + 14), innerWidth - 260), top: Math.min(Math.max(8, moving.y + 12), innerHeight - 44) }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
-        {name}
+        {moving.out ? t('timeline.dropToDetach') : name}
       </div>
     </div>,
     document.body,

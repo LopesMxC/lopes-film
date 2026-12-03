@@ -20,10 +20,12 @@ export interface UiPrefs {
   cursorIdle: 'infinity' | 'still';
   /** panels' corners: round (default) or square */
   corners: 'round' | 'square';
+  /** the light mode, for a computer without a graphics card of its own: on by itself there (auto), or always, or never */
+  light: 'auto' | 'on' | 'off';
 }
 
 const KEY = 'lopesfilm.ui';
-export const UI_DEFAULTS: UiPrefs = { libraryTabs: 'top', libraryTabNames: true, scale: 100, motion: 'full', agentCursors: true, cursorIdle: 'infinity', corners: 'round' };
+export const UI_DEFAULTS: UiPrefs = { libraryTabs: 'top', libraryTabNames: true, scale: 100, motion: 'full', agentCursors: true, cursorIdle: 'infinity', corners: 'round', light: 'auto' };
 
 function read(): UiPrefs {
   try { return { ...UI_DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<UiPrefs>) }; } catch { return UI_DEFAULTS; }
@@ -40,11 +42,43 @@ export function applyUiPrefs(p: UiPrefs = current): void {
   const native = (globalThis as { lopesfilmNative?: { setZoom?: (factor: number) => void } }).lopesfilmNative?.setZoom;
   if (native) { el.style.zoom = ''; native(p.scale / 100); }
   else el.style.zoom = p.scale === 100 ? '' : String(p.scale / 100);
+  const light = lightOn(p);
+  /* the light mode: no blur behind panels, no glow, nothing that repaints for show (lopes-ui.css html[data-light]);
+     motion stays as chosen: turning every animation off with it froze the agents' cursors mid-edit */
   el.dataset.uiMotion = p.motion;
+  if (light) el.dataset.light = ''; else delete el.dataset.light;
   el.dataset.uiCorners = p.corners;
 }
 
 export function getUiPrefs(): UiPrefs { return current; }
+
+/**
+ * Whether the picture is drawn by graphics built into the processor (Intel UHD / Iris, an AMD APU's Radeon Graphics) or
+ * by software: what WebGL says draws it. A graphics card of its own, or an Apple chip, is not. Asked once.
+ */
+let integrated: boolean | null = null;
+export function integratedGraphics(renderer?: string): boolean {
+  if (renderer === undefined && integrated !== null) return integrated;
+  let name = renderer;
+  if (name === undefined) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl');
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      name = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '') : '';
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch { name = ''; }
+  }
+  const weak = !name || /intel|swiftshader|llvmpipe|microsoft basic|software|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics/i.test(name);
+  const own = /nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|arc a\d|apple/i.test(name);
+  const answer = weak && !own;
+  if (renderer === undefined) integrated = answer;
+  return answer;
+}
+
+/** Whether the light mode is on now: chosen, or (auto) on a computer without a graphics card of its own. */
+export function lightOn(p: UiPrefs = current): boolean {
+  return p.light === 'on' || (p.light === 'auto' && typeof document !== 'undefined' && integratedGraphics());
+}
 
 /**
  * How much the page is zoomed (the size chosen, 1 at 100%). The page lays out in zoomed pixels, but the window's size

@@ -4561,11 +4561,12 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     return false;
   };
   /* the keys, read fresh each time (they act on what is selected and marked now) */
-  const keyNowRef = React.useRef<(event: KeyboardEvent) => void>(() => {});
-  keyNowRef.current = (event) => {
-    if (referKeysRef.current(event)) return;
+  const keyNowRef = React.useRef<(event: KeyboardEvent, as?: ReturnType<typeof keyAction>) => void>(() => {});
+  keyNowRef.current = (event, as) => {
+    if (!as && referKeysRef.current(event)) return;
     const el = event.target as HTMLElement | null;
-    const cmd = keyAction(event);
+    /* `as`: a button of the bar doing what its key does */
+    const cmd = as ?? keyAction(event);
     if (cmd === 'undo' || cmd === 'redo') {
       if (isTypingTarget(el) || el?.closest('[role="dialog"]')) return;
       /* not checked against canUndo: a nudge on the picture not written yet is written first, and is the step undone */
@@ -4943,6 +4944,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   const timelineEl = (
       <Timeline
         ownWindow={{ inIt: TIMELINE_WINDOW || timelineAway, onToggle: toggleTimelineWindow }}
+      onMark={(edge) => keyNowRef.current({ target: document.body, repeat: false, defaultPrevented: false, key: '', preventDefault() {} } as unknown as KeyboardEvent, edge === 'in' ? 'mark-in' : 'mark-out')}
         blockMenuExtra={timelineMenuExtra}
         chat={timelineChat}
         {...(hostHover ? { onHoverBlock: hoverBlock } : {})}
@@ -5524,7 +5526,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
             onServices={() => setSettingsOpen('models')} projectId={projectId} showSkills={skillsShown} />
       </WorkspaceLibraryPane>
       {/* a pane's header pulled moves the pane, with no editor to open first (components/QuickDock.tsx) */}
-      <QuickDock enabled={!layoutDraft.draft && !canvasOpen} onMove={(panel, target, edge) => {
+      <QuickDock enabled={!layoutDraft.draft && !canvasOpen} onOut={(panel) => { if (panel !== 'timeline' || timelineAway) return false; toggleTimelineWindow(); return true; }} onMove={(panel, target, edge) => {
         const base = workspaceLayout.tree ?? defaultDockTree({ ...workspaceLayout, chatWidth: hostPanel?.width || workspaceLayout.chatWidth, inspectorWidth: inspectorShownWidth, layersWidth: layersShown ? layersShownWidth : layersWidth }, timelineShownHeight);
         const flag = panelFlag(panel);
         const next: WorkspaceLayout = { ...workspaceLayout, tree: moveDock(base, panel, target, edge), ...(flag ? { [flag]: true } : {}), ...(panel === 'library' ? { libraryDock: 'left' as const } : {}) };

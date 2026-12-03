@@ -15,15 +15,21 @@
  *   ← { type: 'quit' }                               stop (history is written first)
  *   ← { type: 'working', folders }                   the folders the chat's agents are working in now (not deletable)
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { constants, setPriority } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { keepStudioAlive, startStudio } from 'lopesfilm/studio';
-import { launch } from 'lopesfilm/host';
+import { browserInstalled } from 'lopesfilm/host';
 
 /* nothing uncaught ends the app's Studio over a file Windows holds (it had no handler at all: Node's default ended it) */
 keepStudioAlive();
+
+/* Studio and all it starts (the browsers that draw, ffmpeg) run below normal priority: an export may take every core
+   that is free, but never from the app's window or the person's other programs (Windows hands the priority class on
+   to the programs a process starts). On a computer without a graphics card the browsers draw on the processor. */
+try { setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: normal priority */ }
 
 const parent = process.parentPort;
 const send = (message) => parent.postMessage(message);
@@ -86,14 +92,17 @@ try {
   process.exit(1);
 }
 
-send({ type: 'ffmpeg', found: ['ffmpeg', 'ffprobe'].every((bin) => !spawnSync(bin, ['-version'], { stdio: 'ignore', windowsHide: true }).error) });
+/* both asked at once, without holding Studio up (each start of a program on Windows waits on the antivirus) */
+void Promise.all(['ffmpeg', 'ffprobe'].map((bin) => new Promise((done) => {
+  const child = spawn(bin, ['-version'], { stdio: 'ignore', windowsHide: true });
+  child.once('error', () => done(false));
+  child.once('exit', () => done(true));
+}))).then((found) => send({ type: 'ffmpeg', found: found.every(Boolean) }));
 
 /* Studio draws pages' pictures in Playwright's headless browser: download it once, the first time (about 100 MB) */
-try {
-  await (await launch()).close();
-  send({ type: 'browser', state: 'ready' });
-} catch (e) {
-  if (!/Executable doesn't exist/.test(e?.message ?? '')) send({ type: 'browser', state: 'failed', message: e?.message ?? String(e) });
+/* looked for on disk: starting one just to see (Vulkan, Direct3D and a video tried on Windows) slowed every app start */
+{
+  if (browserInstalled()) send({ type: 'browser', state: 'ready' });
   else {
     send({ type: 'browser', state: 'downloading' });
     const lopesfilm = dirname(createRequire(import.meta.url).resolve('lopesfilm/package.json'));
@@ -103,3 +112,10 @@ try {
     child.once('error', (error) => send({ type: 'browser', state: 'failed', message: error.message }));
   }
 }
+
+/* a Studio whose app is gone (ended from the Task Manager, crashed) ends too, with its browsers: one left behind
+   holds its port, its memory and its browsers, and the next start is slower for it */
+const appPid = process.ppid;
+setInterval(() => {
+  try { process.kill(appPid, 0); } catch { void stop(); setTimeout(() => process.exit(0), 3000).unref(); }
+}, 5000).unref();

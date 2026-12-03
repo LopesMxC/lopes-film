@@ -577,6 +577,8 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
   posesRef.current = poses;
   /* each cursor stays on what it points at while that moves: measured again every frame, moved when it has */
   React.useEffect(() => {
+    /* only while the cursors are up: a loop every frame for nothing kept the editor's window from ever resting */
+    if (!alive) return undefined;
     let raf = 0;
     const loop = () => {
       posesRef.current.forEach((p, i) => {
@@ -599,7 +601,7 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [alive]);
   React.useEffect(() => {
     if (!alive) return undefined;
     let raf = 0;

@@ -8,7 +8,8 @@
  * Author: Lopes.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, rm } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { studioHomeDir } from './locations.mjs';
@@ -65,5 +66,10 @@ export function adoptOldCache(root, env = process.env) {
  */
 export function dropLocalCaches(env = process.env) {
   if (env.LOPESFILM_CACHE_LOCAL === '1') return;
-  rm(localBase(env), { recursive: true, force: true, maxRetries: 3 }, () => { /* a file still held: next start */ });
+  const dir = localBase(env);
+  if (!existsSync(dir)) return;
+  /* by the system, in a process of its own: Node's own removal of tens of GB took every file worker Studio has, and
+     exports (and every page) waited behind it, "Waiting…" without end. A file still held stays for the next start. */
+  const [cmd, args] = process.platform === 'win32' ? ['cmd.exe', ['/d', '/c', 'rmdir', '/s', '/q', dir]] : ['rm', ['-rf', dir]];
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref(); } catch { /* next start */ }
 }

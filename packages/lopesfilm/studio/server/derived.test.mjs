@@ -156,3 +156,18 @@ test('a file\'s sound for the editor is small and in step: a video\'s AAC kept a
   assert.deepEqual(readdirSync(join(root, '.film', 'cache', 'audio')).sort(), made, 'asked again: the copy made');
   await assert.rejects(soundOf(root, 'assets/none.mp4'), (e) => e instanceof MediaError && e.status === 404);
 });
+
+test('a probe answer left as blanks (the PC went off mid-write) is asked again', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readdirSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { probe } = await import('./derived.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'lf-probe-'));
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'color=black:s=64x36:d=1', join(root, 'a.mp4')]);
+  const first = await probe(root, 'a.mp4');
+  const dir = join(root, '.film', 'cache', 'probe');
+  mkdirSync(dir, { recursive: true });
+  for (const f of readdirSync(dir)) writeFileSync(join(dir, f), ' '.repeat(200));
+  assert.deepEqual(await probe(root, 'a.mp4'), first);
+});

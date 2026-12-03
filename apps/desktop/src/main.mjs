@@ -9,7 +9,7 @@
  * in the page (shell/bridge.ts); this process does what only the app can: the window, the agents, files on the disk,
  * ffmpeg, updates (preload.cjs). The window opens on the Projects.
  */
-import { BaseWindow, Menu, Notification, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, safeStorage, screen, session, shell } from 'electron';
+import { BaseWindow, Menu, Notification, WebContentsView, app, clipboard, contentTracing, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, safeStorage, screen, session, shell } from 'electron';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -156,7 +156,32 @@ function saveState() {
 }
 
 /** Links out of the page open in the person's browser; the page never navigates away from Studio. */
+/**
+ * Ctrl+Alt+Shift+P anywhere in the app: 15 s of what the app does, recorded the way Chrome's performance panel does,
+ * written to logs/performance-<time>.json (a file to send when the app is slow: it shows where each frame went).
+ */
+let tracing = false;
+function recordPerformance() {
+  if (tracing) return;
+  tracing = true;
+  const say = (body) => { try { new Notification({ title: PRODUCT_NAME, body, icon: toastIcon() }).show(); } catch { /* no notifications */ } };
+  const file = join(LOGS, `performance-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  contentTracing.startRecording({
+    included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
+      'disabled-by-default-devtools.timeline.stack', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing', 'toplevel', 'gpu', 'cc', 'latencyInfo'],
+  }).then(() => {
+    say('Gravando o desempenho por 15 s: use o app como sempre (toque, arraste, corte).');
+    setTimeout(() => {
+      contentTracing.stopRecording(file).then((saved) => { tracing = false; log(`performance recorded: ${saved}\n`); say(`Desempenho gravado em ${saved}`); shell.showItemInFolder(saved); },
+        (e) => { tracing = false; log(`performance not recorded: ${e?.message ?? e}\n`); });
+    }, 15_000);
+  }, (e) => { tracing = false; log(`performance not recorded: ${e?.message ?? e}\n`); });
+}
+
 function guard(contents, allowed) {
+  contents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.control && input.alt && input.shift && input.code === 'KeyP') { event.preventDefault(); recordPerformance(); }
+  });
   contents.setWindowOpenHandler(({ url }) => {
     /* the timeline in a window of its own (studio ui lib/timeline-window): Studio's page, framed, where it was last */
     if (allowed(url) && new URL(url).searchParams.get('pane') === 'timeline') {

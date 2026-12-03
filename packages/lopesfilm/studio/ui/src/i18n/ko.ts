@@ -2088,6 +2088,7 @@ export const ko: Words = {
     },
   },
   timeline: {
+    dropToDetach: '놓으면 타임라인이 별도 창으로 열립니다',
     detach: '타임라인을 별도 창으로 열기',
     attach: '타임라인 되돌리기',
     away: '타임라인이 다른 창에 있습니다.',

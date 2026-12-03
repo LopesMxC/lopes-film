@@ -32,3 +32,18 @@ test('a synced project brings its poster and length from its old cache once', as
   assert.equal(readFileSync(join(cacheOf(root, env), 'film-duration.json'), 'utf8'), '{"duration":3}');
   assert.equal(existsSync(join(cacheOf(root, env), 'film-poster.jpg')), false);
 });
+
+test('the caches those versions left on this computer are removed by the system, outside Studio', async () => {
+  const { mkdirSync, writeFileSync, existsSync } = await import('node:fs');
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const local = mkdtempSync(join(tmpdir(), 'lf-drop-'));
+  const env = { LOCALAPPDATA: local };
+  const { dropLocalCaches, cacheOf: localCache } = await import('./cache-home.mjs');
+  const dir = localCache('/home/u/OneDrive/x', { ...env, LOPESFILM_CACHE_LOCAL: '1' });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'proxy.mp4'), 'x');
+  dropLocalCaches(env);
+  for (let i = 0; i < 50 && existsSync(dir); i += 1) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(existsSync(dir), false);
+});

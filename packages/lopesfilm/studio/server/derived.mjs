@@ -106,6 +106,17 @@ async function cached(/** @type {string} */ root, /** @type {string} */ kind, /*
  * @param {string} root @param {string} rel
  */
 export async function probe(root, rel) {
+  try { return await probeOnce(root, rel); } catch (e) {
+    /* an answer kept broken (the PC went off while it was written: blanks where the text was) is asked again */
+    if (!(e instanceof SyntaxError)) throw e;
+    const { key } = await source(root, rel);
+    await rm(join(cacheOf(root), 'probe', `${key}.4.json`), { force: true });
+    return probeOnce(root, rel);
+  }
+}
+
+/** @param {string} root @param {string} rel */
+async function probeOnce(root, rel) {
   const { abs, key } = await source(root, rel);
   /* `.4`: since the size is as shown (an older answer has a turned video's sides as stored), with the codec, its
      profile and level */

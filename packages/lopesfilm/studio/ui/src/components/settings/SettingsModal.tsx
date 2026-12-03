@@ -31,7 +31,7 @@ import { LARGE_DIALOG_SIZE } from '../dialog-chrome';
 import { LibraryCategoriesGroup } from './LibraryCategoriesGroup';
 import { StyleMemoryGroup } from './StyleMemoryGroup';
 import { PrivacySection } from './PrivacySection';
-import { useUiPrefs, type UiPrefs } from '@/lib/ui-prefs';
+import { useUiPrefs, type UiPrefs, integratedGraphics } from '@/lib/ui-prefs';
 
 export type SettingsSection = 'general' | 'agents' | 'models' | 'privacy' | 'developer' | 'shortcuts' | 'advanced' | 'about';
 
@@ -338,6 +338,8 @@ function InterfaceGroup() {
         control={seg('scale', [90, 100, 110, 125], (v) => `${v}%`)} />
       <SettingsItem title={t('settings.ui.corners')} description={t('settings.ui.cornersHint')}
         control={seg('corners', ['round', 'square'], (v) => t(`settings.ui.corners_${v}`))} />
+      <SettingsItem title={t('settings.ui.light')} description={`${t('settings.ui.lightHint')} ${t(integratedGraphics() ? 'settings.ui.lightFound' : 'settings.ui.lightNotFound')}`}
+        control={seg('light', ['auto', 'on', 'off'], (v) => t(`settings.ui.light_${v}`))} />
       <SettingsItem title={t('settings.ui.motion')} description={t('settings.ui.motionHint')}
         control={seg('motion', ['full', 'reduced'], (v) => t(`settings.ui.motion_${v}`))} />
       <SettingsItem title={t('settings.ui.agentCursors')} description={t('settings.ui.agentCursorsHint')}
