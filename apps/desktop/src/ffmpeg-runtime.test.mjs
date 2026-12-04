@@ -25,7 +25,7 @@ test('a download that fails is tried again, three times in all', async () => {
   const asked = [];
   const fetch = async (url) => { asked.push(url.split('/').pop()); throw new TypeError('fetch failed'); };
   await assert.rejects(fetchFfmpeg(dir, { platform: 'win32', arch: 'x64', fetch }), /fetch failed/);
-  assert.deepEqual(asked.filter((n) => n === 'ffmpeg-9.0.2-essentials_build.zip').length, 3, 'one archive, both programs in it');
+  assert.deepEqual(asked.filter((n) => n === 'ffmpeg-9.1-essentials_build.zip').length, 3, 'one archive, both programs in it');
 });
 
 test('a download that stops coming is stopped and tried again', async () => {

@@ -81,7 +81,9 @@ export const AGENTS = Object.freeze({
   claude: {
     label: AGENT_DEFINITIONS.claude.name,
     adapter: '@agentclientprotocol/claude-agent-acp',
-    env: (path) => ({ CLAUDE_CODE_EXECUTABLE: path, ...gitBashEnv() }),
+    /* the token economy: the helpers Claude Code starts on its own (subagents) run on Sonnet, not on the chat's model
+       (Opus spends several times more); a person's own CLAUDE_CODE_SUBAGENT_MODEL wins (agentDefaults) */
+    env: (path) => ({ CLAUDE_CODE_EXECUTABLE: path, ...(process.env.LOPESFILM_ECONOMY === '0' || process.env.CLAUDE_CODE_SUBAGENT_MODEL ? {} : { CLAUDE_CODE_SUBAGENT_MODEL: 'sonnet' }), ...gitBashEnv() }),
     auth: ['auth', 'status'],
     login: ['auth', 'login'],
     logout: ['auth', 'logout'],
@@ -1043,6 +1045,12 @@ const CLIENT_INFO = { name: 'lopesfilm-desktop', title: 'Lopes.Film', version: '
 
 /** How long an agent may wait on its model with nothing coming before the turn is stopped. */
 const MODEL_STALL_MS = 5 * 60_000;
+/* the same command (title and input) this many times in one turn: the agent is told, then the turn is stopped */
+const LOOP_STEER = 3;
+const LOOP_STOP_FAILED = 6;
+/* the same command run (and answered) this many times: past any honest waiting on a render to finish */
+const LOOP_STOP_RAN = 40;
+const LOOP_NOTE = 'You have run this exact command several times in this turn and it gives the same result. Stop repeating it: read the error, try a different way, or ask the person.';
 
 /** Where an agent says it is in its turn (CodeBuddy's `codebuddy.ai/agentPhase`: model_requesting, retrying…), or null. */
 export function agentPhase(update) {
@@ -1481,6 +1489,7 @@ export class AgentSession {
         const phase = agentPhase(update);
         if (phase) this.phase = phase;
         if (this.replaying) return;
+        if (update?.sessionUpdate === 'tool_call' || update?.sessionUpdate === 'tool_call_update') this.noteRepeat(update);
         /* Codex's adapter sends the model service's refusal as the reply's words: kept to fail the turn with */
         const codex = this.spec.adapter === AGENTS.codex.adapter;
         const refused = codex ? codexServiceError(update) : null;
@@ -1578,6 +1587,9 @@ export class AgentSession {
     this.opts.onSend?.({ prompt: [...told, ...blocks], ...meta });
     this.refused = null;
     this.lastNotice = null;
+    this.repeats = new Map();
+    this.callKeys = new Map();
+    this.looped = null;
     this.step = 'session/prompt';
     this.spoke = false;
     this.heard = Date.now();
@@ -1609,6 +1621,10 @@ export class AgentSession {
       });
     const r = await Promise.race([asking, gaveUp]).finally(() => clearInterval(watch));
     if (stalled && r.stopReason === 'cancelled') throw stallError(this.spec.label, stallMs);
+    if (this.looped && r.stopReason === 'cancelled') {
+      const { what, times, failed } = this.looped;
+      throw Object.assign(new Error(`${this.spec.label} ${failed ? 'failed' : 'ran'} the same command ${times} times in this turn (${what}) and was stopped so it would not go round in circles for hours. Ask again, or say what to try instead.`), { code: 'agent-loop' });
+    }
     if (this.refused) throw codexRefusal(this.refused, this.cli?.path);
     /* a turn the agent gave up on with its reason beside it, not in its reply (CodeBuddy: a network error): said as
        the turn's error, or the chat would show an empty reply */
@@ -1631,6 +1647,38 @@ export class AgentSession {
     if (!this.sessionId || !this.info?.steering) return 'failed';
     const r = await this.conn.agent.request('_session/steering', { sessionId: this.sessionId, prompt: blocks }).catch(() => null);
     return typeof r?.outcome === 'string' ? r.outcome : 'failed';
+  }
+
+  /**
+   * The same command again in this turn (its title and input): at LOOP_STEER the agent is told it is going round in
+   * circles, at LOOP_STOP the turn is stopped. An agent once ran one failing command for three hours.
+   */
+  noteRepeat(update) {
+    if (!this.repeats) return;
+    if (update.sessionUpdate === 'tool_call_update') {
+      /* a call that failed: the same one failing again and again is the loop that cost hours */
+      const key = this.callKeys?.get(update.toolCallId);
+      if (key && update.status === 'failed') this.count(key, 'failed', update);
+      return;
+    }
+    let input = '';
+    try { input = JSON.stringify(update.rawInput ?? null); } catch { /* not plain data */ }
+    const key = `${update.title ?? ''}\u0000${input}`.slice(0, 4000);
+    (this.callKeys ??= new Map()).set(update.toolCallId, key);
+    this.count(key, 'ran', update);
+  }
+
+  /** @param {string} key @param {'ran' | 'failed'} how @param {any} update */
+  count(key, how, update) {
+    const seen = this.repeats.get(key) ?? { ran: 0, failed: 0 };
+    seen[how] += 1;
+    this.repeats.set(key, seen);
+    if (how === 'failed' && seen.failed === LOOP_STEER) void this.steer([{ type: 'text', text: LOOP_NOTE }]);
+    const stop = (how === 'failed' && seen.failed >= LOOP_STOP_FAILED) || (how === 'ran' && seen.ran >= LOOP_STOP_RAN);
+    if (stop && !this.looped) {
+      this.looped = { what: String(update.title || key.split('\u0000')[0] || 'a command').slice(0, 120), times: how === 'failed' ? seen.failed : seen.ran, failed: how === 'failed' };
+      void this.cancel();
+    }
   }
 
   /** Stop this turn (it ends with stopReason 'cancelled'). */

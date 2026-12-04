@@ -319,6 +319,7 @@ export type FolderEvent = { type: 'film'; rev: string } | { type: 'files'; paths
   /* an agent changes one of the project's files with a tool (`lopesfilm get audio-clean --src …`): its cursor works the
      asset's own controls in the library's inspector; `made` the file it made, when done */
   | { type: 'asset-edit'; phase: 'start' | 'done' | 'failed'; verb: string; src: string; args?: Record<string, unknown>; made?: string }
+  | { type: 'agent-step'; phase: 'start' | 'done' | 'failed'; verb: string }
   /* the project was deleted, or its folder is missing: its pages leave it */
   | { type: 'gone' };
 

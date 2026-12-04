@@ -499,6 +499,47 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
     return () => window.removeEventListener('lopesfilm:agent-asset', on);
   }, [later, setPose, play]);
 
+  /* every other command the agent runs (looking, searching, transcribing, making media): a free cursor answers it at
+     once, going to where that work shows (the library for media, the picture for the rest) and pressing there while it
+     runs, then back to wait; so each step of the work moves a cursor, not only the edits to the timeline */
+  React.useEffect(() => {
+    const busy = new Map<string, number>();
+    const MEDIA_VERBS = /^(music|sfx|voice|tts|image|video|web-music|image-search|video-search|youtube-music|web-download|sound-find|stems|cutout|cutout-video|upscale)$/;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ phase: string; verb: string }>).detail;
+      if (!d) return;
+      setShowing(true);
+      if (d.phase === 'start') {
+        const i = crew.current.find((k) => !lanes.current[k]!.playing && !lanes.current[k]!.queue.length && ![...busy.values()].includes(k));
+        if (i === undefined) return;
+        busy.set(d.verb, i);
+        lanes.current[i]!.playing = true;
+        const where = MEDIA_VERBS.test(d.verb)
+          ? document.querySelector('[data-workspace-library]:not([hidden])') ?? document.querySelector('[data-deck-item="library"]')
+          : document.querySelector('[data-viewer-pane]') ?? document.querySelector('[data-workspace-viewer]');
+        const r = where?.getBoundingClientRect();
+        if (!r || r.width < 4) { lanes.current[i]!.playing = false; busy.delete(d.verb); return; }
+        const rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+        /* not the dead centre each time: a step lands somewhere in the area, as a hand would */
+        const at = { x: r.left + r.width * (0.3 + Math.random() * 0.4), y: r.top + r.height * (0.3 + Math.random() * 0.4) };
+        targets.current[i] = at;
+        setPose(i, { ...at, rect, action: { ...STANDBY, kind: MEDIA_VERBS.test(d.verb) ? 'create' : 'adjust', id: d.verb }, tick: ++tick.current, pick: true });
+        return;
+      }
+      const i = busy.get(d.verb);
+      if (i === undefined) return;
+      busy.delete(d.verb);
+      later(() => {
+        lanes.current[i]!.playing = false;
+        if (workingRef.current) { const at = standbyAt(i, crew.current); targets.current[i] = at; setPose(i, { ...at, rect: null, action: STANDBY, tick: ++tick.current, standby: true }); }
+        else { targets.current[i] = null; setPose(i, null); }
+        play(i);
+      }, 250);
+    };
+    window.addEventListener('lopesfilm:agent-step', on);
+    return () => window.removeEventListener('lopesfilm:agent-step', on);
+  }, [later, setPose, play]);
+
   /* what the agent makes or changes in the project's media (a generated sound, a cleaned clip, a download) is shown being
      taken in: a waiting cursor goes to its card in the library, picks it up, and goes back to wait */
   React.useEffect(() => {

@@ -148,7 +148,10 @@ export async function chooseProvider(verb, { via, settings } = {}) {
   /* what the one it would be offers now */
   await OWN.find((p) => p.id === (via || saved.use[kind]))?.refresh?.();
   if (via) return named(via, kind, saved, true);
-  const chosen = saved.use[kind];
+  /* nothing chosen for it: a service the person connected that does it (Freesound for web music, …), so asking for
+     it never needs the service's name */
+  const chosen = saved.use[kind] ?? OWN.filter((p) => /** @type {readonly string[]} */ (p.verbs).includes(kind) && providerKey(p, saved))
+    .sort((a, b) => a.name.localeCompare(b.name))[0]?.id;
   if (!chosen) return null;
   return named(chosen, kind, saved, false);
 }

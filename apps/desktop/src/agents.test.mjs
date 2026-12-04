@@ -772,3 +772,20 @@ test('steadyStatus: not signed out on one bad answer while the sign-in is on dis
   /* on disk and the answers keep saying no: signed out after the waits */
   assert.equal((await steadyStatus(async () => ({ signedIn: false }), () => true, [1, 1], sleep)).signedIn, false);
 });
+
+test('an agent failing the same command again and again is told, then stopped', async () => {
+  const { AgentSession } = await import('./agents.mjs').catch(() => ({}));
+  if (!AgentSession) return;
+  const s = Object.create(AgentSession.prototype);
+  const steered = []; let cancelled = 0;
+  s.steer = async (b) => { steered.push(b); return 'injected'; };
+  s.cancel = async () => { cancelled += 1; };
+  s.repeats = new Map(); s.callKeys = new Map(); s.looped = null;
+  for (let i = 0; i < 6; i += 1) {
+    s.noteRepeat({ sessionUpdate: 'tool_call', toolCallId: `c${i}`, title: 'lopesfilm look', rawInput: { command: 'lopesfilm look 3' } });
+    s.noteRepeat({ sessionUpdate: 'tool_call_update', toolCallId: `c${i}`, status: 'failed' });
+  }
+  assert.equal(steered.length, 1, 'told once, at the third failure');
+  assert.equal(cancelled, 1);
+  assert.deepEqual(s.looped, { what: 'lopesfilm look', times: 6, failed: true });
+});

@@ -13,12 +13,12 @@
  */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 const SHAKA = 'https://github.com/shaka-project/static-ffmpeg-binaries/releases/download/n8.1.2-1';
-const GYAN = 'https://github.com/GyanD/codexffmpeg/releases/download/9.0.2';
+const GYAN = 'https://github.com/GyanD/codexffmpeg/releases/download/9.1';
 /** FFmpeg's own license text, for a build that publishes none beside it. */
 const GPL3 = (version) => `https://raw.githubusercontent.com/FFmpeg/FFmpeg/n${version}/COPYING.GPLv3`;
 
@@ -40,9 +40,9 @@ const BUILDS = Object.freeze({
     ffprobe: { url: `${SHAKA}/ffprobe-osx-x64`, sha256: 'd530823f480a3c7eb6334f18a00197d1e9f1070e86172b9aa89c4bf4022bd879' },
   },
   'win32-x64': {
-    version: '9.0.2',
-    by: `gyan.dev's essentials build 9.0.2 (${GYAN})`,
-    zip: { url: `${GYAN}/ffmpeg-9.0.2-essentials_build.zip`, sha256: '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba', folder: 'ffmpeg-9.0.2-essentials_build' },
+    version: '9.1',
+    by: `gyan.dev's essentials build 9.1 (${GYAN})`,
+    zip: { url: `${GYAN}/ffmpeg-9.1-essentials_build.zip`, sha256: 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd', folder: 'ffmpeg-9.1-essentials_build' },
   },
 });
 
@@ -135,6 +135,10 @@ export async function fetchFfmpeg(dir, { platform = process.platform, arch = pro
       + `Its source: https://ffmpeg.org/releases/ffmpeg-${build.version}.tar.xz\n`);
   }
   writeFileSync(join(dir, DOWNLOADED), `${new Date().toISOString()}\n`);
+  /* the version before (ffmpeg-9.0.2 beside ffmpeg-9.1): 200 MB that nothing uses any more */
+  try {
+    for (const old of readdirSync(dirname(dir))) if (/^ffmpeg-/.test(old) && join(dirname(dir), old) !== dir) rmSync(join(dirname(dir), old), { recursive: true, force: true });
+  } catch { /* left for the next update */ }
   onProgress(1);
   return dir;
 }

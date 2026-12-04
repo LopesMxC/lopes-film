@@ -653,6 +653,10 @@ async function runStudio(env) {
 }
 
 async function start() {
+  /* each slow step of a start, written down: the log says where a start of many seconds went */
+  const startedAt = Date.now();
+  let lastMark = startedAt;
+  const mark = (step) => { const now = Date.now(); if (now - lastMark >= 300) log(`start: ${step} took ${now - lastMark} ms (at ${Math.round(process.uptime() * 1000)} ms)\n`); lastMark = now; };
   registerToastIdentity();
   /* the microphone and the camera for Studio's own pages, asked the system's way first (media-access.mjs) */
   session.defaultSession.setPermissionRequestHandler(mediaAccess.permissionHandler((origin) => Boolean(studio) && origin.startsWith(studio.origin), { log }));
@@ -698,7 +702,9 @@ async function start() {
     },
   });
   /* an update quitting did not install is installed now, before anything else opens (update-launch.mjs) */
+  mark('window and settings');
   const launch = await updates.installAtLaunch({ language: state.language });
+  mark('update check at launch');
   if (launch.installing) return;
   /* Windows' registered apps, read from now on: the first look at the agents and a conversation reopened at once wait for them */
   if (windows) void firstWindowsApps();
@@ -725,7 +731,10 @@ async function start() {
     const plain = join(homedir(), 'Videos');
     return process.env.LOPESFILM_VIDEOS && path && resolve(path).startsWith(plain) ? join(process.env.LOPESFILM_VIDEOS, resolve(path).slice(plain.length)) : path;
   };
-  const shellEnv = await loginShellEnvironment();
+  mark('home and folders');
+  /* the person's PATH and proxy, read from the registry: no longer than 1.5 s at a start (the app's own PATH then) */
+  const shellEnv = await loginShellEnvironment({ timeoutMs: 1500 });
+  mark('PATH from the registry');
   const env = childEnvironment({
     shell: shellEnv,
     extra: {
@@ -1157,8 +1166,10 @@ async function start() {
     }).then(() => tellFfmpeg(true), (error) => { log(`ffmpeg did not download: ${error.message}\n`); tellFfmpeg({ state: 'failed', message: error.message }); })
       .finally(() => { ffmpegFetching = false; });
   }
+  mark('agents and skills set up');
   try {
     await runStudio(env);
+    mark('Studio started');
   } catch (error) {
     log(`Studio did not start: ${error.stack ?? error}\n`);
     const v = makeView('failed');

@@ -9,7 +9,6 @@ import { createReadStream, existsSync, readFileSync, realpathSync, statSync } fr
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
-import { chromium } from 'playwright-core';
 import { DEFAULT_STAGE, FILM_FILE, readFilmFile } from './film-doc.mjs';
 import { readableLink, referenceSource } from './media-links.mjs';
 import { guard } from './browser-memory.mjs';
@@ -409,6 +408,8 @@ export async function launch({ headed = false, channel = headed ? 'chromium' : n
   const open = async (/** @type {string[]} */ angle) => {
     /* a switch of no meaning to Chromium, so its process (and every one it starts) is found to be watched */
     const marker = `--lopesfilm-browser=${randomUUID()}`;
+    /* Playwright loaded at the first browser, not with Studio: on a cold start its hundreds of files cost seconds */
+    const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: !headed, args: [...args, ...angle, marker], ...(env ? { env } : {}) });
     guard(browser, marker);
     return browser;

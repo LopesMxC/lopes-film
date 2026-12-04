@@ -15,6 +15,7 @@ import { ffmpeg } from '../../../src/shared.mjs';
 import { timedWords } from '../../../src/local-asr.mjs';
 import { pyInstalled, runPyTool } from '../pytools.mjs';
 import { landing, madePicture, needed, round } from './common.mjs';
+import { hardwareNow } from '../hardware.mjs';
 
 /** @typedef {import('./contract.mjs').Provider} Provider @typedef {import('./contract.mjs').Verb} Verb */
 
@@ -31,8 +32,15 @@ const FAST = /** @type {Record<string, string>} */ ({ 'whisper-large-v3-turbo': 
 const fast = () => { try { return pyInstalled('whisperfast'); } catch { return false; } };
 
 /** The models installed and on, by kind: with fast transcription, each Whisper (it fetches its own). */
+/**
+ * A computer whose video card does not have its own memory (none of NVIDIA's, an Intel or AMD chip in the processor):
+ * Whisper runs on the processor there, and Small first (several times quicker than Large v3 Turbo, a little less
+ * exact); the person can still pick Turbo in Settings.
+ */
+const onProcessor = () => { const hw = hardwareNow(); return Boolean(hw && hw.vramGb == null); };
+
 function usable() {
-  return Object.fromEntries(Object.entries(ALL).map(([verb, models]) => [verb, (models ?? []).filter((m) => {
+  return Object.fromEntries(Object.entries(ALL).map(([verb, models]) => [verb, (verb === 'asr' && onProcessor() ? [...(models ?? [])].reverse() : (models ?? [])).filter((m) => {
     if (verb === 'asr' && fast()) return true;
     const entry = modelEntry(m.id);
     return entry && modelReady(entry) && modelOn(entry);

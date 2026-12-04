@@ -75,7 +75,7 @@ lopesfilm skill remove <name>
   Writes PNGs under .film/cache/look/ of the project and prints their paths. A project Studio has not shown yet is
   opened in Studio first, so the person watches it.
 
-  --count <n>     frames in a sheet (12)
+  --count <n>     frames in a sheet (6, small; 12 with LOPESFILM_ECONOMY=0): ask for more only to check timing
   --full          watch every frame of the rendered film (what render wrote beside film.html), or of a video
                   given: white flashes, frames unlike those on both sides, still pictures (6 s or more) and
                   black, each with its time

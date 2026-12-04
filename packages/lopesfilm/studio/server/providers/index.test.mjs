@@ -28,9 +28,10 @@ test('each provider paid with a key of its own links its own pricing page; Lopes
   }
 });
 
-test('nothing serves a kind of media nobody chose, even with a key that could', async () => {
+test('a kind of media nobody chose goes to a service the person connected that makes it; none connected, none', async () => {
   const keys = { openai: 'sk-0123456789', fal: 'fal-0123456789' };
-  assert.equal(await id(chooseProvider('tts', { settings: settings(keys) })), null);
+  assert.equal(await id(chooseProvider('tts', { settings: settings(keys) })), 'openai');
+  assert.equal(await id(chooseProvider('tts', { settings: settings({}) })), null);
   assert.equal(await id(chooseProvider('video', { settings: settings(keys, { video: 'fal' }) })), 'fal');
 });
 

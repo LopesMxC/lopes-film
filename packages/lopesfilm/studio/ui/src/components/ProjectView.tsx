@@ -317,6 +317,8 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
       if (event.type === 'agent-ops') { agentJobRef.current(event); return; }
       /* an agent working one of the project's files: its inspector opens on it and the cursor works its controls */
       if (event.type === 'asset-edit') { agentAssetRef.current(event); return; }
+      /* any other command the agent runs: the cursors answer it (components/AgentCursor.tsx) */
+      if (event.type === 'agent-step') { window.dispatchEvent(new CustomEvent('lopesfilm:agent-step', { detail: event })); return; }
       if (event.type === 'gone') { leaveRef.current(); return; }
       /* film.html alone gone: the project stays open (an agent at work in it goes on), and the picture says so until
          the film is back; a page opened while it was missing reads it then */

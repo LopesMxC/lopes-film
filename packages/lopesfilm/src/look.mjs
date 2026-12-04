@@ -12,7 +12,12 @@ import { sheetTimes } from './samples.mjs';
 import { watch } from './watch.mjs';
 
 const MEDIA = /\.(mp4|mov|m4v|webm|mkv|avi|png|jpe?g|webp|gif|mp3|wav|m4a|aac|ogg|flac)$/i;
-const CELL_WIDTH = 480;
+/* the token economy (on unless LOPESFILM_ECONOMY=0): every picture an agent reads costs about width × height / 750
+   tokens, so a sheet has 6 small frames, not 12, and one frame comes 960 wide; --count asks for more when needed */
+const ECONOMY = process.env.LOPESFILM_ECONOMY !== '0';
+const CELL_WIDTH = ECONOMY ? 320 : 480;
+const SHEET_COUNT = ECONOMY ? 6 : 12;
+const FRAME_WIDTH = 960;
 /* VP9's and VP8's alpha is a side channel ffmpeg's own decoders drop: libvpx reads it, when this ffmpeg has it */
 const LIBVPX = { vp9: 'libvpx-vp9', vp8: 'libvpx' };
 let decoders;
@@ -87,7 +92,8 @@ export async function look(args, opts = {}) {
       if (at >= dur) warnings.push(`${fmt(at)} is past the film's end (${fmt(dur)}): its last frame is drawn`);
       const png = await shoot(t);
       const file = join(dir, `${fmt(t)}.png`);
-      files.push(put(file, png));
+      /* the picture the agent reads: no wider than FRAME_WIDTH in the economy (checks below use the full one) */
+      files.push(put(file, ECONOMY && !opts.full ? cellPicture(png, dir, FRAME_WIDTH) : png));
       /* another frame between: half the film away, or a second on for a page with no end */
       await shoot(Number.isFinite(dur) ? (t < dur / 2 ? t + dur / 2 : t - dur / 2) : t + 1);
       await film.seek(t);
@@ -97,7 +103,7 @@ export async function look(args, opts = {}) {
       if (range && range[0] >= dur) throw new UsageError(`range ${fmt(range[0])}-${fmt(range[1])} starts at or after the film's end (${fmt(dur)})`);
       if (range && range[1] > dur) warnings.push(`${fmt(range[0])}-${fmt(range[1])} runs past the film's end (${fmt(dur)}): the sheet stops there`);
       const [from, to] = range ? [clamp(range[0]), Math.min(range[1], dur)] : [0, dur];
-      const count = Math.max(1, Math.round(opts.count ?? 12));
+      const count = Math.max(1, Math.round(opts.count ?? SHEET_COUNT));
       const times = sheetTimes(from, to, count).map(clamp);
       // Twice, each time in its own shuffled order, the way a person scrubs: a frame that depends on what was
       // drawn before it shows up as two different pictures.
@@ -219,7 +225,7 @@ export async function look(args, opts = {}) {
     const head = `film  ${m.width}×${m.height} · ${m.duration != null ? fmt(m.duration) : 'no duration'} · ${n} sound${n === 1 ? '' : 's'}`;
     warnings.push(...movedNotes());
     const lines = [head, ...sounds, ...errors.map((e) => `✗ ${e}`), ...warnings.map((w) => `! ${w}`),
-      ...(errors.length ? [] : passed.map((p) => `✓ ${p}`)), ...files.map((f) => `→ ${rel(f)}`)];
+      ...(errors.length ? [] : ECONOMY && passed.length ? [`✓ ${passed.length} checks passed`] : passed.map((p) => `✓ ${p}`)), ...files.map((f) => `→ ${rel(f)}`)];
     return { ok: errors.length === 0, lines, files };
   }
 }
@@ -300,11 +306,11 @@ async function waveform(s, from, to) {
  * not a pipe, and given up on after 30 s: the frame as it is when ffmpeg cannot.
  * @param {Buffer} png @param {string} dir
  */
-function cellPicture(png, dir) {
+function cellPicture(png, dir, width = CELL_WIDTH) {
   const stem = join(dir, `.cell-${process.pid}-${hash(png)}`);
   try {
     writeFileSync(`${stem}-in.png`, png);
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `${stem}-in.png`, '-vf', `scale=${CELL_WIDTH}:-1,format=rgb24|rgba`, '-frames:v', '1', `${stem}.png`],
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', `${stem}-in.png`, '-vf', `scale='min(${width},iw)':-1,format=rgb24|rgba`, '-frames:v', '1', `${stem}.png`],
       { timeout: 30_000, windowsHide: true });
     return r.status === 0 ? readFileSync(`${stem}.png`) : png;
   } catch { return png; }
@@ -427,7 +433,7 @@ async function lookMedia(target, at, range, opts) {
     files.push(put(out, grab(t)));
   } else {
     const [from, to] = range ? [Math.max(0, range[0]), Math.min(range[1], dur)] : [0, dur];
-    const count = Math.max(1, Math.round(opts.count ?? 12));
+    const count = Math.max(1, Math.round(opts.count ?? SHEET_COUNT));
     /* ffmpeg has no frame at the file's own end: the last one a sheet can draw is two frames before it */
     const last = Math.max(from, dur - (fps ? 2 / fps : 0.04));
     const times = video ? sheetTimes(from, Math.min(to, last), count) : [];

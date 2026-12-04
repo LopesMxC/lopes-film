@@ -79,6 +79,30 @@ const out = /** @type {Option} */ ({ value: 'name', required: true });
 const prompt = /** @type {Option} */ ({ value: 'text', required: true });
 
 /** The verbs, their options and where their files go. A provider takes the options it can honor and says so for the rest. */
+/** How long one asking waits on a transcription on this computer: under the two minutes an agent's command gets. */
+const ASR_WAIT_MS = 100_000;
+const WAITING = Symbol('waiting');
+/** @type {Map<string, { done: Promise<any>, since: number }>} the transcriptions on this computer going on, by project and recording */
+const transcribing = new Map();
+/**
+ * The transcription of `args.src` on this computer: the one going on, or a new one. It runs on its own (not stopped
+ * when the agent's command gives up waiting) and is forgotten once done.
+ * @param {string} root @param {any} args @param {any} provider @param {any} ctx
+ */
+export function localTranscription(root, args, provider, ctx) {
+  const key = `${root}\u0000${args.src}\u0000${ctx.model ?? ''}`;
+  let job = transcribing.get(key);
+  if (!job) {
+    const own = new AbortController();
+    /* landed as soon as it is done, whether or not anyone is still waiting on it */
+    const done = provider.run('asr', args, { ...ctx, signal: own.signal }).then(async (/** @type {any} */ r) => { await land(root, 'asr', args, r); return r; });
+    job = { done, since: Date.now() };
+    transcribing.set(key, job);
+    done.catch(() => {}).finally(() => transcribing.delete(key));
+  }
+  return job;
+}
+
 export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
   voice: {
     help: 'Find voices for tts: voiceId, name, language, gender and description.',
@@ -573,7 +597,21 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
     }
     /** @type {Awaited<ReturnType<typeof provider.run>>} */
     let result;
-    try { result = await provider.run(/** @type {Verb} */ (verb), args, ctx); }
+    try {
+      if (verb === 'asr' && provider.id === 'local') {
+        /* on this computer, without a video card, a long recording takes longer than an agent's command may wait: the
+           transcription goes on in Studio and the same command again waits on it (never started over) */
+        clock.pause();
+        const job = localTranscription(root, args, provider, ctx);
+        let waited;
+        try { waited = await Promise.race([job.done, new Promise((r) => setTimeout(r, ASR_WAIT_MS, WAITING).unref?.())]); } finally { clock.resume(); }
+        if (waited === WAITING) {
+          const mins = Math.max(1, Math.round((Date.now() - job.since) / 60_000));
+          return [...said, `Still transcribing on this computer (${mins} min so far; it goes on in Studio). Run this same command again now to keep waiting: it picks up the same transcription, it does not start over. Do not end your turn or ask the person to say continue.`].join('\n');
+        }
+        result = /** @type {any} */ (waited);
+      } else result = await provider.run(/** @type {Verb} */ (verb), args, ctx);
+    }
     catch (e) {
       /* the service could not make the transcript (not running, offline, no balance): Whisper here does, free */
       if (!whisperWay || provider.id === 'local' || clock.timedOut() || signal?.aborted) throw e;
@@ -994,6 +1032,12 @@ export async function getRoute(req, res, parts, asks, place = null, emit = null)
       : null;
     assetEdit?.('start');
     if (assetEdit) editFailed = () => assetEdit('failed');
+    /* every command an agent runs, whatever it works on: the page's cursors answer each one (a step of the work) */
+    const step = emit && !assetEdit && /** @type {{ by?: unknown }} */ (body).by !== 'studio'
+      ? (/** @type {'start' | 'done' | 'failed'} */ phase) => emit(root, { type: 'agent-step', phase, verb })
+      : null;
+    step?.('start');
+    if (step) { const was = editFailed; editFailed = () => { was(); step('failed'); }; }
     const text = await runGet(root, verb, given, {
       ...(typeof body.via === 'string' && body.via ? { via: body.via } : {}),
       ...(typeof body.model === 'string' && body.model ? { model: body.model } : {}),
@@ -1003,6 +1047,7 @@ export async function getRoute(req, res, parts, asks, place = null, emit = null)
       signal: controller.signal,
     });
     if (assetEdit) { let made; try { made = JSON.parse(text).src; } catch { /* text */ } assetEdit('done', typeof made === 'string' ? made : undefined); }
+    step?.('done');
     void recordUsage({ verb, ...(typeof body.via === 'string' ? { via: body.via } : {}), ...(typeof body.model === 'string' ? { model: body.model } : {}) });
     let out = text;
     if (before && place) {
