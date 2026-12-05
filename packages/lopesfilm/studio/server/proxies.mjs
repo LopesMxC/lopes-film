@@ -261,7 +261,18 @@ async function make(abs, out, size, fps, seconds, progress, encoder, decoding, s
       stopped = e;
     });
     proc.on('close', (code) => {
-      if (!stopped && code === 0 && existsSync(part)) { renameSync(part, out); done(undefined); return; }
+      if (!stopped && code === 0 && existsSync(part)) {
+        /* OneDrive or an antivirus reading the new file a moment (EBUSY, EPERM): tried again for 3 s, not thrown
+           (a throw here, outside any promise, ended Studio) */
+        const swap = (left) => {
+          try { renameSync(part, out); done(undefined); } catch (e) {
+            if (left > 0 && ['EBUSY', 'EPERM', 'EACCES'].includes(/** @type {any} */ (e)?.code)) setTimeout(() => swap(left - 1), 200);
+            else { drop(); fail(/** @type {Error} */ (e)); }
+          }
+        };
+        swap(15);
+        return;
+      }
       drop();
       fail(stopped ?? new Error(err.trim() || `ffmpeg exit ${code}`));
     });

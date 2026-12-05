@@ -546,7 +546,10 @@ export function vulkanFirst(renderer = rendererOf, presents = presentsVideo) {
     const read = (/** @type {import('playwright-core').Browser} */ b) => inTime(renderer(b), 30_000, 'no renderer').catch(() => 'none');
     const shows = (/** @type {import('playwright-core').Browser} */ b) => inTime(presents(b), 30_000, '').catch(() => true);
     const vulkan = ['--use-angle=vulkan'];
-    const browser = await open(vulkan).catch(() => null);
+    /* a Vulkan driver that hangs (seen on Intel graphics built into the processor) held every render for Playwright's
+       3 minutes: 25 s, then Direct3D; the late browser, if it comes, is closed */
+    const opening = open(vulkan);
+    const browser = await inTime(opening, 25_000, 'Vulkan browser too slow').catch(() => { opening.then((b) => b.close(), () => {}).catch(() => {}); return null; });
     const gpu = browser ? await read(browser) : 'none';
     if (!browser || gpu === 'none' || SOFTWARE_GL.test(gpu)) {
       await browser?.close().catch(() => {});
@@ -733,6 +736,15 @@ export class FilmPage {
         }
       });
     }
+    /* a page's own link to Google Fonts: served from the fonts kept on this computer (src/gfonts.mjs), fetched once; a
+       font that cannot be had (offline, a name Google does not know) is an empty stylesheet, so the page draws in its
+       fallback font instead of waiting on the request until the export gives up */
+    await film.context.route(/^https:\/\/fonts\.googleapis\.com\/css2?\?/, async (route) => {
+      const families = new URL(route.request().url()).searchParams.getAll('family').map((f) => f.split(':')[0].replace(/\+/g, ' ')).filter(Boolean);
+      const sheets = await Promise.all(families.map((f) => googleFontCss(f).catch(() => '')));
+      const css = sheets.join('\n').replaceAll('url(files/', `url(${origin}/__film/gfont/files/`);
+      return route.fulfill({ status: 200, contentType: 'text/css; charset=utf-8', body: css });
+    });
     /* what else the page said, once (not what `said` already says), and failed files by their path in the folder */
     const failed = (said = '') => {
       const req = [...new Set(problems.filter((p) => p.kind === 'request').map((p) => p.message.replace(`${origin}/`, '')))]

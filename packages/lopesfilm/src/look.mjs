@@ -225,7 +225,7 @@ export async function look(args, opts = {}) {
     const head = `film  ${m.width}×${m.height} · ${m.duration != null ? fmt(m.duration) : 'no duration'} · ${n} sound${n === 1 ? '' : 's'}`;
     warnings.push(...movedNotes());
     const lines = [head, ...sounds, ...errors.map((e) => `✗ ${e}`), ...warnings.map((w) => `! ${w}`),
-      ...(errors.length ? [] : ECONOMY && passed.length ? [`✓ ${passed.length} checks passed`] : passed.map((p) => `✓ ${p}`)), ...files.map((f) => `→ ${rel(f)}`)];
+      ...(errors.length ? [] : ECONOMY && passed.length ? [`✓ ${passed.length} ${passed.length === 1 ? "check" : "checks"} passed`] : passed.map((p) => `✓ ${p}`)), ...files.map((f) => `→ ${rel(f)}`)];
     return { ok: errors.length === 0, lines, files };
   }
 }

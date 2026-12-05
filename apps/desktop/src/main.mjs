@@ -626,7 +626,8 @@ async function runStudio(env) {
     log,
     onOpen: (url) => {
       /* Studio would open a browser for an address of its own: the window already shows Studio */
-      if (studio && url.startsWith(studio.origin)) focusWindow();
+      /* any Studio on this computer (this one, or one on another port while Studio restarts): never a browser tab */
+      if ((studio && url.startsWith(studio.origin)) || /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//i.test(url)) focusWindow();
       else if (/^https?:/i.test(url)) void shell.openExternal(url);
     },
     onBrowser: (message) => {
@@ -739,6 +740,8 @@ async function start() {
     shell: shellEnv,
     extra: {
       LOPESFILM_HOME: IDENTITY.studioHome ?? process.env.LOPESFILM_HOME ?? join(app.getPath('home'), IDENTITY.homeDir ?? '.lopesfilm'),
+      /* the app is the editor: an agent's `lopesfilm open` shows the project in its window, never in a browser tab */
+      LOPESFILM_NO_BROWSER: '1',
       ...(FLAVOR !== 'release' ? { LOPESFILM_ACCOUNT_DEVICE: PRODUCT_NAME } : {}),
       ...(process.env.LOPESFILM_VIDEOS ? { LOPESFILM_VIDEOS: process.env.LOPESFILM_VIDEOS } : {}),
       ...((IDENTITY.library ?? process.env.LOPESFILM_LIBRARY) ? { LOPESFILM_LIBRARY: inVideos(IDENTITY.library ?? process.env.LOPESFILM_LIBRARY) } : {}),
