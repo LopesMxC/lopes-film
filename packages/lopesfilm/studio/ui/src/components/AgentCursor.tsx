@@ -43,6 +43,8 @@ interface Sim {
 }
 const newSim = (): Sim => ({ panel: 'timeline', x: 0, y: 0, vx: 0, vy: 0, gx: 0, gy: 0, smooth: DRIFT_S, look: 0, seeded: false, step: 0, mode: 'look', phase: 0, phaseEnd: 0, ax: 0, ay: 0, tx: 0, ty: 0, trail: [] });
 const IDLE_MS = 2200;
+/* the longest a command's cursor presses before it is let go even unheard (a command run by an agent ends by 10 min) */
+const STEP_MAX_MS = 10 * 60_000;
 /** the cursors used to roam the timeline while the agent only thought; now they stay away until there is a change to make */
 const ROAM = false;
 const DRAGGING = new Set(['create', 'move', 'duplicate']);
@@ -524,17 +526,20 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         const at = { x: r.left + r.width * (0.3 + Math.random() * 0.4), y: r.top + r.height * (0.3 + Math.random() * 0.4) };
         targets.current[i] = at;
         setPose(i, { ...at, rect, action: { ...STANDBY, kind: MEDIA_VERBS.test(d.verb) ? 'create' : 'adjust', id: d.verb }, tick: ++tick.current, pick: true });
+        /* a command killed before it says it is done (the agent's own time limit) does not hold its cursor for good */
+        later(() => { if (busy.get(d.verb) === i) { busy.delete(d.verb); free(i); } }, STEP_MAX_MS);
         return;
       }
       const i = busy.get(d.verb);
       if (i === undefined) return;
       busy.delete(d.verb);
-      later(() => {
-        lanes.current[i]!.playing = false;
-        if (workingRef.current) { const at = standbyAt(i, crew.current); targets.current[i] = at; setPose(i, { ...at, rect: null, action: STANDBY, tick: ++tick.current, standby: true }); }
-        else { targets.current[i] = null; setPose(i, null); }
-        play(i);
-      }, 250);
+      later(() => free(i), 250);
+    };
+    const free = (i: number) => {
+      lanes.current[i]!.playing = false;
+      if (workingRef.current) { const at = standbyAt(i, crew.current); targets.current[i] = at; setPose(i, { ...at, rect: null, action: STANDBY, tick: ++tick.current, standby: true }); }
+      else { targets.current[i] = null; setPose(i, null); }
+      play(i);
     };
     window.addEventListener('lopesfilm:agent-step', on);
     return () => window.removeEventListener('lopesfilm:agent-step', on);
@@ -586,7 +591,12 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
   React.useEffect(() => {
     if (working || !showing) return;
     const done = window.setTimeout(() => { if (lanes.current.every((l) => !l.playing && !l.queue.length)) clearAll(); }, IDLE_MS * 2);
-    return () => window.clearTimeout(done);
+    /* and a cursor still pressing a while after (its step never said it ended) does not keep the show up for good */
+    const late = window.setTimeout(() => {
+      for (const l of lanes.current) { if (l.timer !== null) window.clearTimeout(l.timer); l.timer = null; l.playing = false; l.queue.length = 0; }
+      clearAll();
+    }, IDLE_MS * 6);
+    return () => { window.clearTimeout(done); window.clearTimeout(late); };
   }, [working, showing, clearAll]);
   React.useEffect(() => () => {
     agentStage.flush();

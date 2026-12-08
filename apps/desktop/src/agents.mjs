@@ -1045,6 +1045,8 @@ const CLIENT_INFO = { name: 'lopesfilm-desktop', title: 'Lopes.Film', version: '
 
 /** How long an agent may wait on its model with nothing coming before the turn is stopped. */
 const MODEL_STALL_MS = 5 * 60_000;
+/* How long an agent may say and run nothing, no command or question out, before its turn is taken as over. */
+const TURN_QUIET_MS = 6 * 60_000;
 /* the same command (title and input) this many times in one turn: the agent is told, then the turn is stopped */
 const LOOP_STEER = 3;
 const LOOP_STOP_FAILED = 6;
@@ -1472,20 +1474,27 @@ export class AgentSession {
     this.conn = acp.client({ name: 'lopesfilm-desktop' })
       .onRequest(acp.methods.client.session.requestPermission, async (ctx) => {
         /* a session that may only answer is never given a permission, not even what every agent is let do */
-        const optionId = (this.spec.approve && !this.opts.answerOnly ? allowOption(ctx.params) : null)
-          ?? (this.opts.onPermission ? await this.opts.onPermission(ctx.params) : null);
+        this.asking = (this.asking ?? 0) + 1;
+        const optionId = await Promise.resolve((this.spec.approve && !this.opts.answerOnly ? allowOption(ctx.params) : null)
+          ?? (this.opts.onPermission ? this.opts.onPermission(ctx.params) : null)).finally(() => { this.asking -= 1; });
         return optionId ? { outcome: { outcome: 'selected', optionId } } : { outcome: { outcome: 'cancelled' } };
       })
       .onRequest(acp.methods.client.elicitation.create, async (ctx) => {
         const questions = formQuestions(ctx.params);
         if (!questions || !this.opts.onQuestion) return { action: 'decline' };
-        const answers = await this.opts.onQuestion({ message: ctx.params.message ?? '', toolCallId: ctx.params.toolCallId ?? null, questions });
+        this.asking = (this.asking ?? 0) + 1;
+        const answers = await this.opts.onQuestion({ message: ctx.params.message ?? '', toolCallId: ctx.params.toolCallId ?? null, questions }).finally(() => { this.asking -= 1; });
         return answers ? { action: 'accept', content: formContent(questions, answers) } : { action: 'decline' };
       })
       .onNotification(acp.methods.client.session.update, (ctx) => {
         const update = withToolKind(ctx.params.update, this.spec.toolKinds);
-        if (SPOKE.has(update?.sessionUpdate)) this.spoke = true;
+        if (SPOKE.has(update?.sessionUpdate)) { this.spoke = true; this.lastSaid = update.sessionUpdate; }
         this.heard = Date.now();
+        /* the commands it has running: a turn waiting on one is working, not hung */
+        const call = update?.toolCallId;
+        if (call && update.sessionUpdate === 'tool_call') {
+          if (update.status === 'completed' || update.status === 'failed') this.openCalls?.delete(call); else this.openCalls?.add(call);
+        } else if (call && update?.sessionUpdate === 'tool_call_update' && (update.status === 'completed' || update.status === 'failed')) this.openCalls?.delete(call);
         const phase = agentPhase(update);
         if (phase) this.phase = phase;
         if (this.replaying) return;
@@ -1592,21 +1601,35 @@ export class AgentSession {
     this.looped = null;
     this.step = 'session/prompt';
     this.spoke = false;
+    this.lastSaid = null;
+    this.openCalls = new Set();
     this.heard = Date.now();
     this.phase = null;
     /* a model asked and never answering (CodeBuddy, its connection hung): the turn is stopped for the person */
     let stalled = false;
+    /* an agent quiet for long with no command running and no question out (its reply written, its turn never ended:
+       seen on a Mac after a whole video was done): the turn is ended, as done when its last words were its reply */
+    let quiet = false;
     const stallMs = this.opts.stallMs ?? MODEL_STALL_MS;
+    const quietMs = this.opts.quietMs ?? TURN_QUIET_MS;
     let giveUp = () => {};
-    const gaveUp = new Promise((_, fail) => { giveUp = fail; });
+    let endUp = () => {};
+    const gaveUp = new Promise((end, fail) => { giveUp = fail; endUp = end; });
     gaveUp.catch(() => {});
     const watch = setInterval(() => {
-      if (stalled || this.phase !== 'model_requesting' || Date.now() - this.heard < stallMs) return;
-      stalled = true;
-      void this.cancel();
-      /* one that does not stop when asked is left: the chat is not kept waiting on it */
-      setTimeout(() => giveUp(stallError(this.spec.label, stallMs)), 10_000).unref?.();
-    }, Math.min(15_000, Math.max(50, stallMs / 4)));
+      if (stalled || quiet) return;
+      const still = Date.now() - this.heard;
+      if (this.phase === 'model_requesting' && still >= stallMs) {
+        stalled = true;
+        void this.cancel();
+        /* one that does not stop when asked is left: the chat is not kept waiting on it */
+        setTimeout(() => giveUp(stallError(this.spec.label, stallMs)), 10_000).unref?.();
+      } else if (this.spoke && still >= quietMs && !this.openCalls.size && !this.asking) {
+        quiet = true;
+        void this.cancel();
+        setTimeout(() => (this.lastSaid === 'agent_message_chunk' ? endUp({ stopReason: 'end_turn' }) : giveUp(stallError(this.spec.label, quietMs))), 10_000).unref?.();
+      }
+    }, Math.min(15_000, Math.max(50, Math.min(stallMs, quietMs) / 4)));
     watch.unref?.();
     const asking = this.conn.agent.request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [...told, ...blocks], ...meta })
       .catch(async (e) => {
@@ -1621,6 +1644,11 @@ export class AgentSession {
       });
     const r = await Promise.race([asking, gaveUp]).finally(() => clearInterval(watch));
     if (stalled && r.stopReason === 'cancelled') throw stallError(this.spec.label, stallMs);
+    if (quiet && r.stopReason === 'cancelled') {
+      if (this.lastSaid !== 'agent_message_chunk') throw stallError(this.spec.label, quietMs);
+      this.step = null;
+      return 'end_turn';
+    }
     if (this.looped && r.stopReason === 'cancelled') {
       const { what, times, failed } = this.looped;
       throw Object.assign(new Error(`${this.spec.label} ${failed ? 'failed' : 'ran'} the same command ${times} times in this turn (${what}) and was stopped so it would not go round in circles for hours. Ask again, or say what to try instead.`), { code: 'agent-loop' });

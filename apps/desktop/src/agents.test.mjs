@@ -439,6 +439,32 @@ test('a turn whose agent waits on its model with nothing coming is stopped, and 
   }
 });
 
+test('a turn whose agent wrote its reply and then went quiet without ending is ended, as done; one running a command is not', async () => {
+  /* seen on a Mac: the whole video done, the reply written, and the chat kept "working" for half an hour */
+  const { dir, program } = await fakeAcpAgent('codebuddy', (m, send) => {
+    const update = (u) => send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: u } });
+    if (m.method === 'session/prompt') {
+      globalThis.asked = m.id;
+      if (m.params.prompt[0].text === 'run') {
+        update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'lopesfilm render', status: 'in_progress', rawInput: {} });
+        setTimeout(() => { update({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' }); send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }); }, 700);
+      } else update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Pronto, o vídeo está feito.' } });
+    } else if (m.method === 'session/cancel') {
+      send({ jsonrpc: '2.0', id: globalThis.asked, result: { stopReason: 'cancelled' } });
+    }
+  });
+  setChosenPaths({ codebuddy: program });
+  const session = new AgentSession({ agent: 'codebuddy', cwd: dir, quietMs: 200 });
+  try {
+    await session.start();
+    assert.equal(await session.prompt([{ type: 'text', text: 'hi' }]), 'end_turn');
+    assert.equal(await session.prompt([{ type: 'text', text: 'run' }]), 'end_turn', 'waited for its command, not cancelled');
+  } finally {
+    session.close();
+    setChosenPaths({});
+  }
+});
+
 test('DeepSeek Harness: each step reaches the chat as it happens, with the kind its tool is, not as one "Working"', async () => {
   /* dsh's ACP profile, as 0.0.1 sends a turn: its words as each message is done, every tool as kind `other` titled
      by its name, and the turn's answer a while after */
