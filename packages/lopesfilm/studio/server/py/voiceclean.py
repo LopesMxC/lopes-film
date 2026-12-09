@@ -21,9 +21,9 @@ import soundfile as sf
 from scipy.signal import istft, stft
 
 # echo: [how long the room rings (RT60, s), lowest gain (dB)]
-ECHO = {'light': (0.5, -10.0), 'medium': (0.8, -16.0), 'strong': (1.1, -22.0)}
+ECHO = {'light': (0.6, -12.0), 'medium': (1.0, -20.0), 'strong': (1.4, -28.0)}
 # noise: how far the model may take it down (dB); None: as far as it judges
-NOISE = {'light': 12.0, 'medium': 24.0, 'strong': None}
+NOISE = {'light': 18.0, 'medium': 36.0, 'strong': None}
 
 
 def dereverb(x, sr, rt60, floor_db, late_ms=50.0):

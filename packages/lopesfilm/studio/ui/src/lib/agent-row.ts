@@ -16,7 +16,9 @@ export function missingActions(agent: Pick<HostAgent, 'setupRequired' | 'install
  * and for one not connected.
  */
 export function switchOffer(agent: Pick<HostAgent, 'id' | 'status' | 'signOut'>, host: { switchAccount: boolean }): 'here' | 'elsewhere' | null {
-  if (agent.id === 'byok' || agent.status !== 'ready') return null;
+  /* Claude Code switches between its accounts in the list under it, nobody signed out: a Switch account that signed the
+     one in use out (and dropped its kept copy) lost a sign-in each time the person changed account */
+  if (agent.id === 'byok' || agent.id === 'claude' || agent.status !== 'ready') return null;
   return agent.signOut && host.switchAccount ? 'here' : 'elsewhere';
 }
 

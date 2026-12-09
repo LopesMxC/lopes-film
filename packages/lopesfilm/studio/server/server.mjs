@@ -161,7 +161,8 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
   /** the update run from the top bar: `{ status: 'updating' | 'failed', version, error? }` (see /api/update) */
   let updating = /** @type {{ status: 'updating' | 'failed', version: string, error?: string } | null} */ (null);
   /** whether an app's agent is working in the project at `path` now */
-  const agentIn = (/** @type {string} */ path) => working().some((folder) => resolve(folder) === resolve(path));
+  const folderKey = (/** @type {string} */ p) => { const r = resolve(p).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  const agentIn = (/** @type {string} */ path) => working().some((folder) => folderKey(folder) === folderKey(path));
   /* the person's edits kept over an agent's writes, the texts a merge read and wrote kept aside in the history */
   personEdits.configure({ keep: keepAside });
   /** The project at `root`'s history changed: its pages hear of it. `moved`: the folder's files changed with it. */

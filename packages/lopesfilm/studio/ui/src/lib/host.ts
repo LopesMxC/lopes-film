@@ -215,6 +215,8 @@ export interface StudioHost {
    * The app's notifications, for Settings → Advanced: the system's notification of a chat's turn done, stopped by an
    * error, or waiting for an answer, while the window is not in front (on, until switched off).
    */
+  /** this app as a connector of the Claude app (Settings › General): written into the Claude app's settings */
+  claudeApp?: { link: () => Promise<{ ok: boolean; files?: string[]; error?: string }> };
   notifications?: {
     get: () => Promise<boolean>;
     set: (on: boolean) => Promise<unknown>;

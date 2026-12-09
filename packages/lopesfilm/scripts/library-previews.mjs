@@ -64,7 +64,7 @@ function filmFor(item, about) {
   let posterAt;
   if (item.place === 'cut') {
     const d = item.durationMs / 1000;
-    top = `<iframe src="${src}" at="${(1 - d / 2).toFixed(3)}"${props}></iframe>`;
+    top = `<iframe src="${src}" at="${(1 - d / 2).toFixed(3)}"${about.clip.style ? ` style="${about.clip.style}"` : ''}${props}></iframe>`;
     under = '<img src="a.jpg#t=0,1" style="object-fit: cover"><img src="b.jpg#t=0,1" at="1" style="object-fit: cover">';
     posterAt = 1 - d * 0.3;
   } else if ((item.w ?? about.w) && (item.h ?? about.h)) {
@@ -123,7 +123,7 @@ function groupFilm(item, about, W = TW, H = TH) {
 }
 
 /**
- * A motion preset (library/catalogs/motions.json, transitions-move.json) on the stills: a camera move across a cut from
+ * A motion preset (library/catalogs/motions.json, transitions-pro.json) on the stills: a camera move across a cut from
  * one to the other, two shots moving at once over it, else the way in, out or the loop of one still two seconds long.
  */
 function motionFilm(item) {

@@ -2,7 +2,11 @@
   "version": 2,
   "kind": "clip",
   "clip": {
-    "src": "light-leak.html"
+    "src": "light-leak.html",
+    "attrs": {
+      "data-props": "[{\"name\": \"Deep color\", \"type\": \"var\", \"var\": \"--deep\"}, {\"name\": \"Warm color\", \"type\": \"var\", \"var\": \"--warm\"}, {\"name\": \"Bright color\", \"type\": \"var\", \"var\": \"--bright\"}]"
+    },
+    "style": "mix-blend-mode: screen"
   },
-  "durationMs": 1000
+  "durationMs": 700
 }

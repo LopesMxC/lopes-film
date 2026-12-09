@@ -253,7 +253,7 @@ function ChatPane({ project, banners, selection, shownFilm, assetsOpen, assetsOv
     const id = meta.turnId;
     finishRunningLocalTurn(id);
     /* the model that answered, for an agent whose session names none (GitHub Copilot's): its footer says it */
-    if (turn.model) patch = { ...patch, localAgent: { id: meta.agent, model: turn.model } };
+    if (turn.model || turn.tokens) patch = { ...patch, localAgent: { ...(meta.turn as Turn).localAgent, id: meta.agent, ...(turn.model ? { model: turn.model } : {}), ...(turn.tokens ? { tokens: turn.tokens } : {}) } };
     const done: Turn = { ...(meta.turn as Turn), ...patch, updatedAt: new Date().toISOString() };
     primeStoredTranscript(id, turn.items);
     saveLocalAgentTurn(meta.projectId, done, turn.items);

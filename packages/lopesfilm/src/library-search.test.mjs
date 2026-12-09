@@ -52,9 +52,9 @@ test("the library's only music is its templates' own: the person's own music is 
 });
 
 test('a transition asked for by its name comes first, then the others like it', () => {
-  const found = findInLibrary('transition', 'glitch');
-  assert.equal(found[0].item.id, 'transitions/glitch');
-  assert.ok(found.length >= 4 && found.every((f) => f.item.cat === 'transition' && f.tags.includes('glitch')));
+  const found = findInLibrary('transition', 'light leak');
+  assert.equal(found[0].item.id, 'transitions/light-leak');
+  assert.ok(found.length >= 3 && found.every((f) => f.item.cat === 'transition') && found.slice(0, 3).every((f) => f.tags.includes('light')));
 });
 
 test('asked in another language, found by its tags and names there', () => {
@@ -68,7 +68,7 @@ test('asked in another language, found by its tags and names there', () => {
 });
 
 test('every kind without one', () => {
-  const all = findInLibrary(null, 'glitch', { limit: 12 });
+  const all = findInLibrary(null, 'flash', { limit: 12 });
   assert.ok(all.some((f) => f.item.cat === 'sound') && all.some((f) => f.item.cat === 'transition'), 'every kind without one');
 });
 
@@ -90,7 +90,7 @@ test('with Lopes.Film\'s service, what is meant is found with no word in common,
   const vague = await searchLibrary('music', '下班路上的感觉', { limit: 3 });
   assert.equal(vague.worded, false);
   assert.equal(vague.found.length, 3);
-  assert.equal((await searchLibrary('transition', 'glitch')).found[0].item.id, 'transitions/glitch');
+  assert.equal((await searchLibrary('transition', 'light leak')).found[0].item.id, 'transitions/light-leak');
   assert.equal((await searchLibrary('sound', '雨声')).found[0].item.id, 'sounds/rain.m4a');
   const long = (await searchLibrary('music', 'calm piano', { duration: 50, limit: 5 })).found;
   assert.ok(long.every(({ item }) => /** @type {number} */ (item.durationMs) >= 50000 || item.loop), 'music at least as long as asked, or a loop');
@@ -109,15 +109,15 @@ test('the library is part of `lopesfilm get`: a search verb beside each one that
 });
 
 test('a search prints each match\'s id to take, what it is like and where to see it', async () => {
-  const { code, lines } = await libraryGet('transition', { prompt: 'glitch', limit: '3' });
+  const { code, lines } = await libraryGet('transition', { prompt: 'light leak', limit: '3' });
   const text = lines.join('\n');
   assert.equal(code, 0);
-  assert.match(text, /^3 in Lopes.Film's library for “glitch”, the best first/);
-  assert.match(text, /^ {4}lopesfilm\/transitions\/glitch$/m);
+  assert.match(text, /^3 in Lopes.Film's library for “light leak”, the best first/);
+  assert.match(text, /^ {4}lopesfilm\/transitions\/light-leak$/m);
   assert.match(text, /over a cut/);
-  assert.match(text, /see it: .*transitions[\\/]glitch[\\/]preview\.mp4/);
+  assert.match(text, /see it: .*transitions[\\/]light-leak[\\/]preview\.mp4/);
   assert.match(text, /`lopesfilm get transition --take <id>`/);
-  assert.equal((await libraryGet('transition', { prompt: 'glitch', n: '2' })).lines.filter((l) => /^ {4}lopesfilm\//.test(l)).length, 2, '--n is --limit');
+  assert.equal((await libraryGet('transition', { prompt: 'light', n: '2' })).lines.filter((l) => /^ {4}lopesfilm\//.test(l)).length, 2, '--n is --limit');
   const music = (await libraryGet('music-search', { prompt: 'calm piano', sec: '50' })).lines.join('\n');
   assert.match(music, /calm piano/);
 });
@@ -129,10 +129,10 @@ test('--take copies a thing into the project and says what to write in film.html
   const before = process.cwd();
   process.chdir(join(root, 'scenes'));
   try {
-    const page = await libraryGet('transition', { take: 'lopesfilm/transitions/glitch' });
+    const page = await libraryGet('transition', { take: 'lopesfilm/transitions/light-leak' });
     assert.equal(page.code, 0);
-    assert.ok(existsSync(join(root, 'saved/lopesfilm/transitions-glitch')));
-    assert.match(page.lines.join('\n'), /its middle on the cut[\s\S]*<iframe src="saved\/lopesfilm\/transitions-glitch\/glitch\.html"><\/iframe>/);
+    assert.ok(existsSync(join(root, 'saved/lopesfilm/transitions-light-leak')));
+    assert.match(page.lines.join('\n'), /its middle on the cut[\s\S]*<iframe src="saved\/lopesfilm\/transitions-light-leak\/light-leak\.html"[^>]*><\/iframe>/);
     const sound = await libraryGet('sfx-search', { take: 'sounds/whoosh.m4a' });
     assert.ok(existsSync(join(root, 'assets/whoosh.m4a')));
     assert.match(sound.lines.join('\n'), /<audio src="assets\/whoosh\.m4a"><\/audio>/);
@@ -145,7 +145,7 @@ test('--take copies a thing into the project and says what to write in film.html
     const look = await libraryGet('filter', { take: 'lopesfilm/filters/warm-film' });
     assert.match(look.lines.join('\n'), /in Studio/);
     assert.equal((await libraryGet('transition', { take: 'lopesfilm/nope' })).code, 2);
-    assert.equal((await libraryGet('music-search', { take: 'lopesfilm/transitions/glitch' })).code, 2, 'a thing of its own kind');
+    assert.equal((await libraryGet('music-search', { take: 'lopesfilm/transitions/light-leak' })).code, 2, 'a thing of its own kind');
     process.chdir(tmpdir());
     assert.equal((await libraryGet('sfx-search', { take: 'sounds/whoosh.m4a' })).code, 2, 'not in a project');
   } finally {

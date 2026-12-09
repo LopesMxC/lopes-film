@@ -357,6 +357,8 @@ export function registerLocalAgentIpc(ipcMain, { trusted, binDir = null, fallbac
     let raw = null;
     try {
       result = { ok: true, stopReason: await entry.session.prompt([{ type: 'text', text }, ...images], { turnId: meta?.turnId }) };
+      /* what it spent, for the turn's footer (the token meter) */
+      if (entry.session.tokens) result.tokens = entry.session.tokens;
     } catch (e) {
       connectionError = e;
       /* `balance`: the service the app's own agent runs on has no balance left (agents.mjs), and where to top it up */

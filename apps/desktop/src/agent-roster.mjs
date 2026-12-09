@@ -645,6 +645,8 @@ export function createRoster(deps) {
       delete live.errors.claude;
       delete live.connectionIssues.claude;
       choices = { ...choices, claudeAccount: next };
+      /* a sign-in gone since (a token renewed by two processes at once loses it) is put back from its copy first */
+      keepSessions({ restore: true });
       useAccount();
       trace('account changed, Claude sessions closed', { to: next ?? 'own' });
       deps.closeSessions('claude');

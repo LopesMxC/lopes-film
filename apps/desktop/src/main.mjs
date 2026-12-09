@@ -178,6 +178,9 @@ function recordPerformance() {
   }, (e) => { tracing = false; log(`performance not recorded: ${e?.message ?? e}\n`); });
 }
 
+/** An address on this computer: Studio's (on any port), never sent to the person's browser. */
+const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
+
 function guard(contents, allowed) {
   contents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.control && input.alt && input.shift && input.code === 'KeyP') { event.preventDefault(); recordPerformance(); }
@@ -189,11 +192,17 @@ function guard(contents, allowed) {
       const bounds = state.timelineBounds ? placeOnDisplays(state.timelineBounds, screen.getAllDisplays(), { ...state.timelineBounds }) : fallback;
       return { action: 'allow', overrideBrowserWindowOptions: { ...bounds, minWidth: 480, minHeight: 200, title: PRODUCT_NAME, backgroundColor: BACKGROUND[theme], autoHideMenuBar: true, ...(windows ? { icon: here('../build/icon.png') } : {}) } };
     }
+    /* a page of Studio's own (a link that opens in a new tab: a file, a preview, the film's page) opens in a window of
+       the app, never as a browser tab on localhost; another address on this computer is not opened at all */
+    if (allowed(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 800, title: PRODUCT_NAME, backgroundColor: BACKGROUND[theme], autoHideMenuBar: true, ...(windows ? { icon: here('../build/icon.png') } : {}) } };
+    if (LOOPBACK.test(url)) { log(`page: kept from the browser: ${url.replace(/key=[^&]+/, 'key=…')}\n`); return { action: 'deny' }; }
     if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
-  contents.on('did-create-window', (child) => {
+  contents.on('did-create-window', (child, details) => {
     guard(child.webContents, allowed);
+    /* where the timeline's window was is kept; another page's window is not */
+    if (!/[?&]pane=timeline(&|$)/.test(details?.url ?? '')) return;
     const keep = () => { if (!child.isDestroyed() && !child.isMinimized()) { state = { ...state, timelineBounds: child.getNormalBounds() }; saveState(); } };
     child.on('moved', keep);
     child.on('resized', keep);
@@ -202,6 +211,7 @@ function guard(contents, allowed) {
   contents.on('will-navigate', (event, url) => {
     if (allowed(url)) return;
     event.preventDefault();
+    if (LOOPBACK.test(url)) return;
     if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
@@ -401,14 +411,15 @@ async function openTabs() {
 
 /** The projects the chat's agents work in, and wait for an answer in, by Studio's ids (from their folders), on each tab. */
 let projectPaths = new Map();
+/* one folder however it is written (Windows: C:\ or c:\, a slash at the end): an agent's folder must find its tab */
+const folderKey = (/** @type {string} */ path) => { const r = resolve(String(path)).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? r.toLowerCase() : r; };
+const listProjects = async () => new Map((await studioApi('/api/projects').catch(() => ({ projects: [] }))).projects.map((p) => [folderKey(p.path), p.id]));
 const agentFolders = { working: /** @type {string[]} */ ([]), asking: /** @type {string[]} */ ([]) };
 async function tellTabsWorking({ working = agentFolders.working, asking = agentFolders.asking } = {}) {
   Object.assign(agentFolders, { working, asking });
   if (!tabs) return;
-  if ([...working, ...asking].some((f) => !projectPaths.has(f))) {
-    projectPaths = new Map((await studioApi('/api/projects').catch(() => ({ projects: [] }))).projects.map((p) => [p.path, p.id]));
-  }
-  const ids = (folders) => folders.map((f) => projectPaths.get(f)).filter(Boolean);
+  if ([...working, ...asking].some((f) => !projectPaths.has(folderKey(f)))) projectPaths = await listProjects();
+  const ids = (folders) => folders.map((f) => projectPaths.get(folderKey(f))).filter(Boolean);
   if (tabs.setAgents(ids(agentFolders.working), ids(agentFolders.asking))) tellTabs();
 }
 
@@ -559,8 +570,8 @@ async function noticeTurn({ kind, agent, cwd, meta, error }) {
     done();
     focusWindow();
     void (async () => {
-      if (!projectPaths.has(cwd)) projectPaths = new Map((await studioApi('/api/projects').catch(() => ({ projects: [] }))).projects.map((p) => [p.path, p.id]));
-      newTab(projectPaths.get(cwd));
+      if (!projectPaths.has(folderKey(cwd))) projectPaths = await listProjects();
+      newTab(projectPaths.get(folderKey(cwd)));
     })();
   });
   shown.on('close', done);
@@ -627,7 +638,7 @@ async function runStudio(env) {
     onOpen: (url) => {
       /* Studio would open a browser for an address of its own: the window already shows Studio */
       /* any Studio on this computer (this one, or one on another port while Studio restarts): never a browser tab */
-      if ((studio && url.startsWith(studio.origin)) || /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//i.test(url)) focusWindow();
+      if ((studio && url.startsWith(studio.origin)) || LOOPBACK.test(url)) focusWindow();
       else if (/^https?:/i.test(url)) void shell.openExternal(url);
     },
     onBrowser: (message) => {
@@ -742,6 +753,9 @@ async function start() {
       LOPESFILM_HOME: IDENTITY.studioHome ?? process.env.LOPESFILM_HOME ?? join(app.getPath('home'), IDENTITY.homeDir ?? '.lopesfilm'),
       /* the app is the editor: an agent's `lopesfilm open` shows the project in its window, never in a browser tab */
       LOPESFILM_NO_BROWSER: '1',
+      /* this brand's Studio port (GlobalFilm 4787, VerkzFilm 4797): `lopesfilm` finds it even with run.json unreadable,
+         and never takes another brand's Studio on 4747 for its own */
+      LOPESFILM_STUDIO_PORT: String(IDENTITY.studioPort),
       ...(FLAVOR !== 'release' ? { LOPESFILM_ACCOUNT_DEVICE: PRODUCT_NAME } : {}),
       ...(process.env.LOPESFILM_VIDEOS ? { LOPESFILM_VIDEOS: process.env.LOPESFILM_VIDEOS } : {}),
       ...((IDENTITY.library ?? process.env.LOPESFILM_LIBRARY) ? { LOPESFILM_LIBRARY: inVideos(IDENTITY.library ?? process.env.LOPESFILM_LIBRARY) } : {}),
@@ -935,6 +949,16 @@ async function start() {
     const before = join(env.LOPESFILM_VIDEOS ?? join(homedir(), 'Videos'), 'Lopes.Film', 'Skills');
     if (!process.env.LOPESFILM_SKILLS && process.platform === 'win32' && resolve(before) !== resolve(mySkills)) migrateMySkills({ from: before, to: mySkills });
   } catch { /* they stay where they are */ }
+  const binDir = installLopesfilmCommand(DATA, { ffmpeg: ffmpegHere, env: browsers });
+  /* the app as a connector of the Claude app (claude-app-link.mjs, the package's `lopesfilm mcp`): Settings › General */
+  ipcMain.handle('desktop:claude-app:link', async (event) => {
+    if (!fromPage(event)) throw new Error('not the window\'s page');
+    const { linkClaudeApp, serverEntry } = await import('./claude-app-link.mjs');
+    const keep = Object.fromEntries(['LOPESFILM_HOME', 'LOPESFILM_SHARED_HOME', 'LOPESFILM_LIBRARY', 'LOPESFILM_VIDEOS', 'LOPESFILM_API_URL'].filter((k) => env[k]).map((k) => [k, env[k]]));
+    const done = linkClaudeApp({ name: PRODUCT_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), entry: serverEntry({ binDir, env: { ...keep, LOPESFILM_STUDIO_PORT: String(IDENTITY.studioPort) } }) });
+    log(`claude app link: ${done.ok ? done.files.join(', ') : done.error}\n`);
+    return done;
+  });
   localAgents = registerLocalAgentIpc(ipcMain, {
     trusted: fromPage,
     log,
@@ -947,7 +971,7 @@ async function start() {
     onConnectionResult: (id, error) => roster?.recordConnectionResult(id, error),
     /* the `lopesfilm` command first (with the app's ffmpeg and browser in it); the app's ffmpeg last, for a computer
        that has none of its own: the person's own ffmpeg and browsers are what the agent's commands use */
-    binDir: installLopesfilmCommand(DATA, { ffmpeg: ffmpegHere, env: browsers }),
+    binDir,
     fallbackDir: ffmpegHere,
     env: {
       LOPESFILM_HOME: env.LOPESFILM_HOME,

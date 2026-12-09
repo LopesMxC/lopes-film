@@ -117,6 +117,7 @@ export const ja: Words = {
   },
   agent: {
     contextCompacted: 'これまでの会話を要約にまとめました',
+    compacting: '会話が長くなったため、トークンを節約するためにエージェントがここまでの内容を要約しました',
     sessionNotResumed: 'エージェントが以前のセッションを開けなかったため、これまでの会話を渡しました',
     routerSwitched: 'エージェントの上限に達したため、別のエージェントで会話を続けました',
     modelGone: 'このエージェントでは {model} を使えなくなりました。モデルを選び直してください。',
@@ -385,6 +386,8 @@ export const ja: Words = {
     plan: 'プラン · {done}/{total}',
     steps: '{n} ステップ',
     stopped: '停止しました',
+    tokens: '{n} トークン',
+    tokensDetail: '新規 {input} · キャッシュ読込 {cacheRead} · キャッシュ書込 {cacheWrite} · 出力 {output}',
     thought: '{t} 考えました',
     thoughtShort: '考えました',
     worked: '{t} 作業しました',

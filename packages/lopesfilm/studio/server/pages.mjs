@@ -52,6 +52,8 @@ const making = new Map();
  * when it is not a file inside `root` or ffmpeg cannot read it.
  * @param {string} root @param {string} rel
  */
+/** The playable copy being made (one at a time). */
+let copying = Promise.resolve();
 async function playableCopy(root, rel) {
   const asked = normalize(join(root, rel));
   if (!asked.startsWith(root + sep)) return null;
@@ -70,7 +72,13 @@ async function playableCopy(root, rel) {
     made = (async () => {
       await mkdir(playableDir(root), { recursive: true });
       const part = `${out}.part.wav`;
+      /* one copy at a time: each reads the whole file and writes it uncompressed; many at once filled the disk's time */
+      const turn = copying;
+      let free = () => {};
+      copying = new Promise((r) => { free = () => r(undefined); });
+      await turn;
       const ok = await new Promise((done) => execFile('ffmpeg', ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', file, '-vn', '-c:a', 'pcm_s16le', part], { windowsHide: true }, (e) => done(!e)));
+      free();
       if (!ok) return null;
       await rename(part, out);
       return name;

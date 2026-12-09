@@ -115,6 +115,7 @@ export const ptBR: Words = {
   },
   agent: {
     contextCompacted: "Conversa anterior resumida",
+    compacting: "A conversa ficou longa: o agente resumiu o que já foi feito para gastar menos tokens",
     sessionNotResumed: "O agente não conseguiu reabrir a sessão anterior, então recebeu a conversa até aqui",
     routerSwitched: "O modelo atingiu o limite, então a mesma tarefa continuou no próximo que você cadastrou",
     modelGone: "Este agente não oferece mais {model}. Escolha um modelo de novo.",
@@ -388,6 +389,8 @@ export const ptBR: Words = {
     progress: "Concluído",
     steps: "{n} etapas",
     stopped: "Parado",
+    tokens: "{n} tokens",
+    tokensDetail: "Novos {input} · lidos do cache {cacheRead} · gravados no cache {cacheWrite} · resposta {output}",
     thought: "Pensou por {t}",
     thoughtShort: "Pensou",
     worked: "Trabalhou por {t}",

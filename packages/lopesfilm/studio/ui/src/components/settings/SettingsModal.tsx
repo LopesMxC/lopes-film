@@ -309,6 +309,7 @@ function GeneralSection() {
       <StyleMemoryGroup />
       <UpdatesGroup />
       <GuideGroup />
+      <ClaudeGroup />
       <ObsidianGroup />
       <StorageGroup />
       <AboutGroup />
@@ -481,6 +482,33 @@ function GuideGroup() {
           title={t('settings.guide.browser')}
           description={t('settings.guide.browserHint')}
           control={<SettingsSwitch checked={prefs.researchBrowser === true} onChange={(on) => { setPrefs({ ...prefs, researchBrowser: on }); void api.setPrefs({ researchBrowser: on }).then(setPrefs).catch(() => setPrefs(prefs)); }} label={t('settings.guide.browser')} />}
+        />
+      ) : null}
+    </SettingsGroup>
+  );
+}
+
+/**
+ * The person's own way of editing, written once and read by every agent with the manual (prefs.json editorNotes), and
+ * this app as a connector of the Claude app (host claudeApp), so the Claude app edits here with its memory and projects.
+ */
+function ClaudeGroup() {
+  const t = useT();
+  const [notes, setNotes] = React.useState<string | null>(null);
+  const [linked, setLinked] = React.useState<{ ok: boolean; error?: string } | null>(null);
+  React.useEffect(() => { void api.prefs().then((p) => setNotes(p.editorNotes ?? '')).catch(() => setNotes('')); }, []);
+  if (notes === null) return null;
+  return (
+    <SettingsGroup title={t('settings.claudeLink.group')}>
+      <SettingsItem title={t('settings.claudeLink.notes')} description={t('settings.claudeLink.notesHint')} control={null} />
+      <textarea value={notes} rows={6} maxLength={6000} aria-label={t('settings.claudeLink.notes')} placeholder={t('settings.claudeLink.notesPlaceholder')}
+        onChange={(e) => setNotes(e.target.value)} onBlur={() => { void api.setPrefs({ editorNotes: notes.trim() || null }).catch(() => {}); }}
+        className="w-full min-w-0 resize-y rounded-[9px] border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-[13px] text-[var(--text)] outline-none transition placeholder:text-[var(--text-faint)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)]" />
+      {studioHost?.claudeApp ? (
+        <SettingsItem
+          title={t('settings.claudeLink.connect')}
+          description={linked ? (linked.ok ? t('settings.claudeLink.connected') : linked.error ?? t('settings.claudeLink.failed')) : t('settings.claudeLink.connectHint')}
+          control={<SettingsButton onClick={() => { void studioHost?.claudeApp?.link().then(setLinked).catch((e) => setLinked({ ok: false, error: String(e?.message ?? e) })); }}>{t('settings.claudeLink.connectButton')}</SettingsButton>}
         />
       ) : null}
     </SettingsGroup>

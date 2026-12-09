@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Light flash</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* what a clip of it may change: the light's three colors, deep to bright */
+:root { --deep: #d9480f; --warm: #ffb347; --bright: #fff3d6; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+/*
+ * Light flash: A quick warm flash: the frame blows out to cream white for a few frames at the cut, with a soft orange halo around it. It lasts 0.45 s and covers the cut at its middle: put its middle on the cut.
+ * Light added to the picture (its clip is blended with mix-blend-mode: screen; where it is dark it is clear), so the shots stay
+ * seen through the light until it washes them out at the cut, the way a lens flare or a film's light leak does.
+ * A page of Lopes.Film's library (CC0), by Lopes. Drawn on the GPU by one shader, what it shows at t worked out from
+ * t alone, so it fits a stage of any shape and comes out the same in the preview and the export.
+ */
+const D = 0.45;
+const SWEEP = 0.6;   /* how far the light travels across, in widths */
+const PEAK = 1.4;     /* how white the frame goes at the cut */
+const BLOBS = 3;   /* how many patches of light */
+const SEED = 4.0;
+const root = document.documentElement;
+const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+const probe = document.createElement('canvas').getContext('2d');
+const rgb = (name, fallback) => {
+  probe.fillStyle = fallback; probe.fillStyle = css(name) || fallback;
+  const s = probe.fillStyle;
+  const c = s[0] === '#' ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number);
+  return c.map((v) => v / 255);
+};
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, preserveDrawingBuffer: true, antialias: false });
+const VERT = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
+const FRAG = `precision highp float;
+uniform vec2 R; uniform float U, SW, PK, SD; uniform vec3 C1, C2, C3;
+float h(float n) { return fract(sin(n * 127.1 + SD * 17.3) * 43758.5453); }
+float h21(vec2 p) { p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.07 + vec2(17.1, 9.2); a *= 0.5; } return v; }
+void main() {
+  vec2 uv = gl_FragCoord.xy / R;
+  float asp = R.x / R.y;
+  vec2 q = vec2(uv.x * asp, uv.y);
+  float u = U;
+  /* how strong the light is: it creeps in, floods the frame at the cut, then ebbs slower than it came */
+  float env = u < 0.5 ? pow(smoothstep(0.0, 0.5, u), 1.7) : pow(1.0 - smoothstep(0.5, 1.0, u), 1.25);
+  float g = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float lane = h(fi + 1.0);
+    /* each patch drifts across, from one side to the other, a little apart from the rest */
+    float x = mix(-0.35, 1.35, clamp(u * SW + (lane - 0.5) * 0.55, -0.2, 1.2)) * asp;
+    float y = 0.12 + 0.76 * h(fi + 7.0) + 0.12 * sin(u * 3.0 + fi * 2.1);
+    float r = (0.28 + 0.34 * h(fi + 3.0)) * (0.7 + 0.9 * env);
+    vec2 d = (q - vec2(x, y)) / vec2(r * 1.25, r);
+    g += exp(-dot(d, d)) * (0.55 + 0.45 * h(fi + 5.0));
+  }
+  /* streaks and grain of real light on film */
+  float n = fbm(vec2(q.x * 1.6 + u * 1.3, q.y * 4.2 - u * 0.6));
+  float streak = smoothstep(0.55, 1.0, fbm(vec2(q.y * 7.0, u * 2.0 + SD)));
+  float edge = 1.0 + 0.45 * (1.0 - smoothstep(0.0, 0.35, min(uv.x, 1.0 - uv.x)));
+  float field = g * (0.55 + 0.9 * n) * edge + streak * 0.35 * g;
+  /* the frame washed out at the cut */
+  float flash = exp(-pow((u - 0.5) / 0.06, 2.0)) * PK;
+  float heat = field * env * 1.45 + flash * (0.75 + 0.35 * n);
+  vec3 col = mix(C1, C2, smoothstep(0.05, 0.6, heat));
+  col = mix(col, C3, smoothstep(0.55, 1.05, heat));
+  col = mix(col, vec3(1.0, 0.985, 0.94), smoothstep(1.0, 1.55, heat));
+  float lit = smoothstep(0.0, 0.85, heat);
+  gl_FragColor = vec4(col * lit, lit);
+}`;
+const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const L = Object.fromEntries(['R', 'U', 'SW', 'PK', 'SD', 'C1', 'C2', 'C3'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+window.film = {
+  duration: D,
+  frame(t) {
+    const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    /* u: how far through the transition, 0 to 1; the cut is at 0.5 */
+    gl.uniform2f(L.R, w, h); gl.uniform1f(L.U, Math.min(Math.max(t / D, 0), 1));
+    gl.uniform1f(L.SW, SWEEP); gl.uniform1f(L.PK, PEAK); gl.uniform1f(L.SD, SEED);
+    gl.uniform3fv(L.C1, rgb('--deep', '#d9480f'));
+    gl.uniform3fv(L.C2, rgb('--warm', '#ffb347'));
+    gl.uniform3fv(L.C3, rgb('--bright', '#fff3d6'));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  },
+};
+if (!window.filmHost) {
+  const t0 = performance.now();
+  const loop = () => { const t = (performance.now() - t0) / 1000; window.film.frame(t % D); requestAnimationFrame(loop); };
+  loop();
+}
+</script>
+</body>
+</html>

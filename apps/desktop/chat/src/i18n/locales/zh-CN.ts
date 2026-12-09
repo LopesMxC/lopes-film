@@ -117,6 +117,7 @@ export const zhCN: Words = {
   },
   agent: {
     contextCompacted: '之前的对话已折叠为摘要',
+    compacting: '对话变长了：代理已总结之前的内容以节省 token',
     sessionNotResumed: 'Agent 无法打开之前的会话，已把到目前为止的对话交给它',
     routerSwitched: 'Agent 已达到额度上限，对话已转到另一个 Agent 继续',
     modelGone: '这个智能体已不再提供 {model}，请重新选择模型。',
@@ -385,6 +386,8 @@ export const zhCN: Words = {
     plan: '计划 · {done}/{total}',
     steps: '{n} 个步骤',
     stopped: '已停止',
+    tokens: '{n} tokens',
+    tokensDetail: '新输入 {input} · 缓存读取 {cacheRead} · 缓存写入 {cacheWrite} · 输出 {output}',
     thought: '思考了 {t}',
     thoughtShort: '已思考',
     worked: '处理了 {t}',

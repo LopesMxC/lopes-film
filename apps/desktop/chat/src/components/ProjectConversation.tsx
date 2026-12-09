@@ -657,6 +657,10 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+const fillIn = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
+/** 1234 → 1,2 mil-style short count, as the page's locale writes it */
+const shortCount = (n: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
 /**
  * The line under a reply: copy, who answered (icon only) · the model · how long ago, and how it stopped if it
  * didn't finish normally. While it runs, on hover below the status: copy what it said so far, its log so far, who.
@@ -704,6 +708,12 @@ function TurnFooter({ entry, items, running = false, last = false }: { entry: Pr
       {outcome ? (
         <span className={entry.outcome === 'stopped' ? '' : 'text-[var(--warn)]'} title={entry.error}>
           {entry.agent || when ? '· ' : ''}{outcome}
+        </span>
+      ) : null}
+      {/* the token meter: what this turn spent, the split on hover */}
+      {entry.tokens && !running ? (
+        <span title={fillIn(t('turnFrame.tokensDetail'), { input: shortCount(entry.tokens.input), cacheRead: shortCount(entry.tokens.cacheRead), cacheWrite: shortCount(entry.tokens.cacheWrite), output: shortCount(entry.tokens.output) })}>
+          · {t('turnFrame.tokens').replace('{n}', shortCount(entry.tokens.input + entry.tokens.cacheRead + entry.tokens.cacheWrite + entry.tokens.output))}
         </span>
       ) : null}
       {/* no balance left: the service's own page to top it up */}

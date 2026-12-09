@@ -74,7 +74,7 @@ export const HUM = ['off', '50', '60'];
  * pass on what is left, and the muddy low-mids pulled back. An approximation: the tail is shortened, not removed as an
  * AI model would. `[gate threshold, ratio, release ms, noise reduction dB, mud dB]`.
  */
-export const DEREVERB = /** @type {Record<string, [number, number, number, number, number] | null>} */ ({ off: null, light: [0.02, 2, 160, 8, -1.5], medium: [0.035, 3, 90, 14, -3], strong: [0.05, 5, 50, 20, -4.5] });
+export const DEREVERB = /** @type {Record<string, [number, number, number, number, number] | null>} */ ({ off: null, light: [0.025, 2.5, 130, 10, -2], medium: [0.04, 4, 70, 18, -3.5], strong: [0.06, 7, 40, 26, -5] });
 export const LOUDNESS_DEFAULT = -16;
 
 /**
@@ -97,8 +97,11 @@ export function chain({ denoise = 'medium', dereverb = 'off', voice = false, eq 
   const dn = DENOISE[denoise];
   /* light: a spectral gate; medium and strong: a neural one (RNNoise, as CapCut's "reduce noise"), then the gate for what is left */
   if (dn) {
-    if (denoise !== 'light' && neural) f.push(`arnndn=m=bd.rnnn:mix=${denoise === 'strong' ? 1 : 0.85}`);
-    f.push(`afftdn=nr=${denoise === 'light' ? dn[0] : neural ? Math.round(dn[0] / 2) : dn[0]}:nf=${dn[1]}:tn=1`);
+    if (denoise !== 'light' && neural) f.push(`arnndn=m=bd.rnnn:mix=${denoise === 'strong' ? 1 : 0.9}`);
+    f.push(`afftdn=nr=${denoise === 'light' ? dn[0] : neural ? Math.round(dn[0] * 0.7) : dn[0]}:nf=${dn[1]}:tn=1`);
+    /* what is left between the words (a hiss the gates let through): non-local means, which keeps a voice's texture */
+    if (denoise !== 'light') f.push(`anlmdn=s=${denoise === 'strong' ? 9 : 6}:p=0.002:r=0.006`);
+    if (denoise === 'strong') f.push('agate=threshold=0.012:ratio=2.5:attack=5:release=220');
   }
   const dr = DEREVERB[dereverb];
   if (dr) f.push(`agate=threshold=${dr[0]}:ratio=${dr[1]}:attack=4:release=${dr[2]}`, `afftdn=nr=${dr[3]}:nf=-46:tn=1`, `equalizer=f=320:t=o:w=1.2:g=${dr[4]}`);
@@ -146,6 +149,31 @@ export function pruneChain(/** @type {string} */ af, /** @type {Set<string> | nu
   return parts.filter((x) => have.has(x.split('=')[0])).join(',');
 }
 
+/** Pictures the app's player (Chromium) plays in an .mp4: H.264 in 8-bit 4:2:0, VP9, AV1. */
+const PLAYABLE = new Set(['h264', 'vp9', 'av1']);
+/**
+ * How a video's picture goes into the cleaned .mp4: copied when the player can play it there, else made H.264 (an
+ * iPhone's HEVC, a 10-bit or ProRes file played through its proxy before: copied, the new file could not be played,
+ * "the player cannot read this content", and the clip had no picture nor sound).
+ * @param {string} input
+ */
+export async function pictureArgs(input) {
+  const said = await new Promise((done) => {
+    const p = spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt', '-of', 'json', input], { windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('error', () => done(null));
+    p.on('close', () => { try { done(JSON.parse(out).streams?.[0] ?? {}); } catch { done(null); } });
+  });
+  return copyable(/** @type {any} */ (said)) ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p'];
+}
+/** @param {{ codec_name?: string, pix_fmt?: string } | null} v the video stream ffprobe found ({} none: nothing to copy wrong) */
+export function copyable(v) {
+  if (!v) return false;
+  if (!v.codec_name) return true;
+  return PLAYABLE.has(v.codec_name) && (v.codec_name !== 'h264' || !v.pix_fmt || /^yuvj?420p$/.test(v.pix_fmt));
+}
+
 /** @param {string[]} args @param {AbortSignal} [signal] @param {string} [cwd] */
 function ffmpeg(args, signal, cwd) {
   return new Promise((done, fail) => {
@@ -187,7 +215,7 @@ export async function cleanAudio(root, a, signal) {
   const abs = join(root, rel);
   await mkdir(dirname(abs), { recursive: true });
   const tail = a.video
-    ? ['-map', '0:v:0?', '-map', '0:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart']
+    ? ['-map', '0:v:0?', '-map', '0:a:0', ...(await pictureArgs(input)), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart']
     : ['-vn', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'];
   /* three tries, each simpler than the last: the neural pass; the spectral gates; the bare minimum (a high-pass and the
      loudness). The filters this ffmpeg lacks are left out of each, and the answer says which one ran. If all fail, the

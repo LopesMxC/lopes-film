@@ -1,0 +1,924 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "motions/move-whip-left",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Whip pan left",
+    "pt-BR": "Chicote para esquerda",
+    "es": "Barrido rápido a la izquierda",
+    "zh-CN": "Whip pan left",
+    "ja": "Whip pan left",
+    "ko": "Whip pan left"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-whip-left",
+     "body": "0% { translate: 100vw 0; scale: 1.12; filter: blur(28px) brightness(1.12) } 100% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-whip-left",
+     "body": "0% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) } 100% { translate: -100vw 0; scale: 1.12; filter: blur(28px) brightness(1.12) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "A fast camera whip: the shot flies out blurred and the next flies in from the other side, sharp again in a blink. The editors' classic for energetic cuts.",
+   "tags": [
+    "intense",
+    "vlog",
+    "fashion",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-whip-right",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Whip pan right",
+    "pt-BR": "Chicote para direita",
+    "es": "Barrido rápido a la derecha",
+    "zh-CN": "Whip pan right",
+    "ja": "Whip pan right",
+    "ko": "Whip pan right"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-whip-right",
+     "body": "0% { translate: -100vw 0; scale: 1.12; filter: blur(28px) brightness(1.12) } 100% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-whip-right",
+     "body": "0% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) } 100% { translate: 100vw 0; scale: 1.12; filter: blur(28px) brightness(1.12) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "A fast camera whip: the shot flies out blurred and the next flies in from the other side, sharp again in a blink. The editors' classic for energetic cuts.",
+   "tags": [
+    "intense",
+    "vlog",
+    "fashion",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-whip-up",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Whip pan up",
+    "pt-BR": "Chicote para cima",
+    "es": "Barrido rápido hacia arriba",
+    "zh-CN": "Whip pan up",
+    "ja": "Whip pan up",
+    "ko": "Whip pan up"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-whip-up",
+     "body": "0% { translate: 0 100vh; scale: 1.12; filter: blur(28px) brightness(1.12) } 100% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-whip-up",
+     "body": "0% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) } 100% { translate: 0 -100vh; scale: 1.12; filter: blur(28px) brightness(1.12) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "A fast camera whip: the shot flies out blurred and the next flies in from the other side, sharp again in a blink. The editors' classic for energetic cuts.",
+   "tags": [
+    "intense",
+    "vlog",
+    "fashion",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-whip-down",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Whip pan down",
+    "pt-BR": "Chicote para baixo",
+    "es": "Barrido rápido hacia abajo",
+    "zh-CN": "Whip pan down",
+    "ja": "Whip pan down",
+    "ko": "Whip pan down"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-whip-down",
+     "body": "0% { translate: 0 -100vh; scale: 1.12; filter: blur(28px) brightness(1.12) } 100% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-whip-down",
+     "body": "0% { translate: 0 0; scale: 1; filter: blur(0px) brightness(1) } 100% { translate: 0 100vh; scale: 1.12; filter: blur(28px) brightness(1.12) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "A fast camera whip: the shot flies out blurred and the next flies in from the other side, sharp again in a blink. The editors' classic for energetic cuts.",
+   "tags": [
+    "intense",
+    "vlog",
+    "fashion",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-glide-left",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Smooth slide left",
+    "pt-BR": "Deslizar suave para esquerda",
+    "es": "Deslizar suave a la izquierda",
+    "zh-CN": "Smooth slide left",
+    "ja": "Smooth slide left",
+    "ko": "Smooth slide left"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-glide-left",
+     "body": "0% { translate: 100vw 0; filter: blur(10px) } 100% { translate: 0 0; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-glide-left",
+     "body": "0% { translate: 0 0; filter: blur(0px) } 100% { translate: -100vw 0; filter: blur(10px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "Both shots glide together with a soft motion blur at full speed, easing in and out like a camera on a slider.",
+   "tags": [
+    "slide",
+    "soft",
+    "elegant",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-glide-right",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Smooth slide right",
+    "pt-BR": "Deslizar suave para direita",
+    "es": "Deslizar suave a la derecha",
+    "zh-CN": "Smooth slide right",
+    "ja": "Smooth slide right",
+    "ko": "Smooth slide right"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-glide-right",
+     "body": "0% { translate: -100vw 0; filter: blur(10px) } 100% { translate: 0 0; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-glide-right",
+     "body": "0% { translate: 0 0; filter: blur(0px) } 100% { translate: 100vw 0; filter: blur(10px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "Both shots glide together with a soft motion blur at full speed, easing in and out like a camera on a slider.",
+   "tags": [
+    "slide",
+    "soft",
+    "elegant",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-glide-up",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Smooth slide up",
+    "pt-BR": "Deslizar suave para cima",
+    "es": "Deslizar suave hacia arriba",
+    "zh-CN": "Smooth slide up",
+    "ja": "Smooth slide up",
+    "ko": "Smooth slide up"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-glide-up",
+     "body": "0% { translate: 0 100vh; filter: blur(10px) } 100% { translate: 0 0; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-glide-up",
+     "body": "0% { translate: 0 0; filter: blur(0px) } 100% { translate: 0 -100vh; filter: blur(10px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "Both shots glide together with a soft motion blur at full speed, easing in and out like a camera on a slider.",
+   "tags": [
+    "slide",
+    "soft",
+    "elegant",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-glide-down",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Smooth slide down",
+    "pt-BR": "Deslizar suave para baixo",
+    "es": "Deslizar suave hacia abajo",
+    "zh-CN": "Smooth slide down",
+    "ja": "Smooth slide down",
+    "ko": "Smooth slide down"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-glide-down",
+     "body": "0% { translate: 0 -100vh; filter: blur(10px) } 100% { translate: 0 0; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-glide-down",
+     "body": "0% { translate: 0 0; filter: blur(0px) } 100% { translate: 0 100vh; filter: blur(10px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "Both shots glide together with a soft motion blur at full speed, easing in and out like a camera on a slider.",
+   "tags": [
+    "slide",
+    "soft",
+    "elegant",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-parallax-left",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Parallax left",
+    "pt-BR": "Paralaxe para esquerda",
+    "es": "Paralaje a la izquierda",
+    "zh-CN": "Parallax left",
+    "ja": "Parallax left",
+    "ko": "Parallax left"
+   },
+   "kind": "motion",
+   "durationMs": 650,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-parallax-left",
+     "body": "0% { translate: 100vw 0; box-shadow: 0 0 60px rgba(0,0,0,.6) } 100% { translate: 0 0 }",
+     "secs": 0.65,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-parallax-left",
+     "body": "0% { translate: 0 0; filter: brightness(1) } 100% { translate: -35vw 0; filter: brightness(0.45) }",
+     "secs": 0.65,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "The next shot slides over the last one, which drifts back slower and darkens beneath it: depth, like a premium app.",
+   "tags": [
+    "slide",
+    "elegant",
+    "soft",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-parallax-right",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Parallax right",
+    "pt-BR": "Paralaxe para direita",
+    "es": "Paralaje a la derecha",
+    "zh-CN": "Parallax right",
+    "ja": "Parallax right",
+    "ko": "Parallax right"
+   },
+   "kind": "motion",
+   "durationMs": 650,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-parallax-right",
+     "body": "0% { translate: -100vw 0; box-shadow: 0 0 60px rgba(0,0,0,.6) } 100% { translate: 0 0 }",
+     "secs": 0.65,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-parallax-right",
+     "body": "0% { translate: 0 0; filter: brightness(1) } 100% { translate: 35vw 0; filter: brightness(0.45) }",
+     "secs": 0.65,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "The next shot slides over the last one, which drifts back slower and darkens beneath it: depth, like a premium app.",
+   "tags": [
+    "slide",
+    "elegant",
+    "soft",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-rise",
+   "cat": "transition",
+   "group": "slide",
+   "name": {
+    "en": "Rise",
+    "pt-BR": "Subir",
+    "es": "Subir",
+    "zh-CN": "Rise",
+    "ja": "Rise",
+    "ko": "Rise"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-rise",
+     "body": "0% { translate: 0 100vh; filter: blur(8px) } 100% { translate: 0 0; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-rise",
+     "body": "0% { translate: 0 0; scale: 1; filter: brightness(1) } 100% { translate: 0 -25vh; scale: 0.94; filter: brightness(0.45) blur(3px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "The next shot rises from below over the last one, which sinks back and darkens.",
+   "tags": [
+    "slide",
+    "elegant",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-zoom-through",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Zoom through",
+    "pt-BR": "Zoom atravessando",
+    "es": "Zoom a través",
+    "zh-CN": "Zoom through",
+    "ja": "Zoom through",
+    "ko": "Zoom through"
+   },
+   "kind": "motion",
+   "durationMs": 500,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-zoom-through",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; scale: 1.9; filter: blur(20px) brightness(1.35) } 100% { opacity: 1; scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.5,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-zoom-through",
+     "body": "0% { scale: 1; filter: blur(0px) brightness(1) } 50% { scale: 2.6; filter: blur(20px) brightness(1.35) } 100% { scale: 2.6; filter: blur(20px) brightness(1.35) }",
+     "secs": 0.5,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "The camera rushes into the shot in a blur and comes out on the next, still moving in. Punchy, for hooks and drops.",
+   "tags": [
+    "zoom",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-zoom-reveal",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Zoom reveal",
+    "pt-BR": "Zoom revelação",
+    "es": "Zoom revelación",
+    "zh-CN": "Zoom reveal",
+    "ja": "Zoom reveal",
+    "ko": "Zoom reveal"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-zoom-reveal",
+     "body": "0% { scale: 1.55; filter: blur(14px) brightness(1.2) } 100% { scale: 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.16, 1, 0.3, 1)"
+    }
+   },
+   "about": "A hard cut that lands zoomed in and blurred, then snaps into focus. Great on the beat.",
+   "tags": [
+    "zoom",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-punch-in",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Punch in",
+    "pt-BR": "Corte com zoom",
+    "es": "Corte con zoom",
+    "zh-CN": "Punch in",
+    "ja": "Punch in",
+    "ko": "Punch in"
+   },
+   "kind": "motion",
+   "durationMs": 220,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-punch-in",
+     "body": "0% { scale: 1.28 } 100% { scale: 1 }",
+     "secs": 0.22,
+     "ease": "cubic-bezier(0.16, 1, 0.3, 1)"
+    }
+   },
+   "about": "A jump cut that punches in on the next shot, the talking-head editor's trick for emphasis.",
+   "tags": [
+    "zoom",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-dolly",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Dolly in",
+    "pt-BR": "Aproximação",
+    "es": "Acercamiento",
+    "zh-CN": "Dolly in",
+    "ja": "Dolly in",
+    "ko": "Dolly in"
+   },
+   "kind": "motion",
+   "durationMs": 700,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-dolly",
+     "body": "0% { opacity: 0; scale: 0.94; filter: blur(8px) } 100% { opacity: 1; scale: 1; filter: blur(0px) }",
+     "secs": 0.7,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-dolly",
+     "body": "0% { scale: 1; filter: blur(0px) brightness(1) } 100% { scale: 1.25; filter: blur(8px) brightness(0.85) }",
+     "secs": 0.7,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "The camera eases forward through the last shot as the next one settles in from a soft blur.",
+   "tags": [
+    "zoom",
+    "soft",
+    "cinematic-look",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-spin-cw",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Spin",
+    "pt-BR": "Giro",
+    "es": "Giro",
+    "zh-CN": "Spin",
+    "ja": "Spin",
+    "ko": "Spin"
+   },
+   "kind": "motion",
+   "durationMs": 550,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-spin-cw",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; rotate: -80deg; scale: 2.3; filter: blur(18px) } 100% { opacity: 1; rotate: 0deg; scale: 1; filter: blur(0px) }",
+     "secs": 0.55,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-spin-cw",
+     "body": "0% { rotate: 0deg; scale: 1; filter: blur(0px) } 50% { rotate: 80deg; scale: 2.3; filter: blur(18px) } 100% { rotate: 80deg; scale: 2.3; filter: blur(18px) }",
+     "secs": 0.55,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "The frame spins away in a motion blur and the next shot spins in from where it left off.",
+   "tags": [
+    "spin",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-spin-ccw",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Spin back",
+    "pt-BR": "Giro reverso",
+    "es": "Giro inverso",
+    "zh-CN": "Spin back",
+    "ja": "Spin back",
+    "ko": "Spin back"
+   },
+   "kind": "motion",
+   "durationMs": 550,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-spin-ccw",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; rotate: 80deg; scale: 2.3; filter: blur(18px) } 100% { opacity: 1; rotate: 0deg; scale: 1; filter: blur(0px) }",
+     "secs": 0.55,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-spin-ccw",
+     "body": "0% { rotate: 0deg; scale: 1; filter: blur(0px) } 50% { rotate: -80deg; scale: 2.3; filter: blur(18px) } 100% { rotate: -80deg; scale: 2.3; filter: blur(18px) }",
+     "secs": 0.55,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "The frame spins away in a motion blur and the next shot spins in from where it left off.",
+   "tags": [
+    "spin",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-stretch-h",
+   "cat": "transition",
+   "group": "blur",
+   "name": {
+    "en": "Stretch",
+    "pt-BR": "Esticar",
+    "es": "Estirar",
+    "zh-CN": "Stretch",
+    "ja": "Stretch",
+    "ko": "Stretch"
+   },
+   "kind": "motion",
+   "durationMs": 450,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-stretch-h",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; scale: 3.2 1; filter: blur(12px) brightness(1.4) } 100% { opacity: 1; scale: 1 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.45,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-stretch-h",
+     "body": "0% { scale: 1 1; filter: blur(0px) brightness(1) } 50% { scale: 3.2 1; filter: blur(12px) brightness(1.4) } 100% { scale: 3.2 1; filter: blur(12px) brightness(1.4) }",
+     "secs": 0.45,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "The shot stretches out into streaks of light and the next one snaps back from them.",
+   "tags": [
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-stretch-v",
+   "cat": "transition",
+   "group": "blur",
+   "name": {
+    "en": "Stretch up",
+    "pt-BR": "Esticar vertical",
+    "es": "Estirar vertical",
+    "zh-CN": "Stretch up",
+    "ja": "Stretch up",
+    "ko": "Stretch up"
+   },
+   "kind": "motion",
+   "durationMs": 450,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-stretch-v",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; scale: 1 3.2; filter: blur(12px) brightness(1.4) } 100% { opacity: 1; scale: 1 1; filter: blur(0px) brightness(1) }",
+     "secs": 0.45,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-stretch-v",
+     "body": "0% { scale: 1 1; filter: blur(0px) brightness(1) } 50% { scale: 1 3.2; filter: blur(12px) brightness(1.4) } 100% { scale: 1 3.2; filter: blur(12px) brightness(1.4) }",
+     "secs": 0.45,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "The shot stretches out into streaks of light and the next one snaps back from them.",
+   "tags": [
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-flash-cut",
+   "cat": "transition",
+   "group": "light",
+   "name": {
+    "en": "Exposure flash",
+    "pt-BR": "Flash de exposição",
+    "es": "Destello de exposición",
+    "zh-CN": "Exposure flash",
+    "ja": "Exposure flash",
+    "ko": "Exposure flash"
+   },
+   "kind": "motion",
+   "durationMs": 500,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-flash-cut",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; filter: brightness(3.2) saturate(0.5) blur(3px) } 100% { opacity: 1; filter: brightness(1) saturate(1) blur(0px) }",
+     "secs": 0.5,
+     "ease": "ease-in-out"
+    },
+    "out": {
+     "name": "motion-cut-out-flash-cut",
+     "body": "0% { filter: brightness(1) saturate(1) blur(0px) } 50% { filter: brightness(3.2) saturate(0.5) blur(3px) } 100% { filter: brightness(3.2) saturate(0.5) blur(3px) }",
+     "secs": 0.5,
+     "ease": "ease-in-out"
+    }
+   },
+   "about": "The shot burns out to white, the cut happens inside the light, and the next one comes back from it. Clean and bright.",
+   "tags": [
+    "light",
+    "fashion",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-whip-flash",
+   "cat": "transition",
+   "group": "light",
+   "name": {
+    "en": "Whip flash",
+    "pt-BR": "Chicote com flash",
+    "es": "Barrido con destello",
+    "zh-CN": "Whip flash",
+    "ja": "Whip flash",
+    "ko": "Whip flash"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-whip-flash",
+     "body": "0% { translate: 100vw 0; filter: blur(30px) brightness(2.4) } 100% { translate: 0 0; filter: blur(0px) brightness(1) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-whip-flash",
+     "body": "0% { translate: 0 0; filter: blur(0px) brightness(1) } 100% { translate: -100vw 0; filter: blur(30px) brightness(2.4) }",
+     "secs": 0.4,
+     "ease": "cubic-bezier(0.8, 0, 0.2, 1)"
+    }
+   },
+   "about": "A whip pan that blows out to light at its fastest. For high-energy reels.",
+   "tags": [
+    "light",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-focus-pull",
+   "cat": "transition",
+   "group": "blur",
+   "name": {
+    "en": "Focus pull",
+    "pt-BR": "Desfoque de foco",
+    "es": "Cambio de foco",
+    "zh-CN": "Focus pull",
+    "ja": "Focus pull",
+    "ko": "Focus pull"
+   },
+   "kind": "motion",
+   "durationMs": 600,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-focus-pull",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; scale: 1.06; filter: blur(26px) } 100% { opacity: 1; scale: 1; filter: blur(0px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    },
+    "out": {
+     "name": "motion-cut-out-focus-pull",
+     "body": "0% { scale: 1; filter: blur(0px) } 50% { scale: 1.06; filter: blur(26px) } 100% { scale: 1.06; filter: blur(26px) }",
+     "secs": 0.6,
+     "ease": "cubic-bezier(0.76, 0, 0.24, 1)"
+    }
+   },
+   "about": "The lens racks out of focus, the cut hides in the blur, and the next shot comes into focus.",
+   "tags": [
+    "blur",
+    "soft",
+    "cinematic-look",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-dream",
+   "cat": "transition",
+   "group": "blur",
+   "name": {
+    "en": "Dream dissolve",
+    "pt-BR": "Dissolver sonho",
+    "es": "Disolución de sueño",
+    "zh-CN": "Dream dissolve",
+    "ja": "Dream dissolve",
+    "ko": "Dream dissolve"
+   },
+   "kind": "motion",
+   "durationMs": 900,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-dream",
+     "body": "0% { opacity: 0; filter: blur(14px) brightness(1.5) saturate(1.25) } 100% { opacity: 1; filter: blur(0px) brightness(1) saturate(1) }",
+     "secs": 0.9,
+     "ease": "ease-in-out"
+    },
+    "out": {
+     "name": "motion-cut-out-dream",
+     "body": "0% { filter: blur(0px) brightness(1) } 100% { filter: blur(14px) brightness(1.5) }",
+     "secs": 0.9,
+     "ease": "ease-in-out"
+    }
+   },
+   "about": "A soft, glowing dissolve through bright haze. For romantic and lifestyle moments.",
+   "tags": [
+    "fade",
+    "dreamy",
+    "romantic",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-impact",
+   "cat": "transition",
+   "group": "camera",
+   "name": {
+    "en": "Impact shake",
+    "pt-BR": "Impacto",
+    "es": "Impacto",
+    "zh-CN": "Impact shake",
+    "ja": "Impact shake",
+    "ko": "Impact shake"
+   },
+   "kind": "motion",
+   "durationMs": 450,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-impact",
+     "body": "0% { scale: 1.18; filter: brightness(1.9) blur(5px) } 15% { translate: -2.2vw 1.2vh; filter: brightness(1.3) blur(2px) } 30% { translate: 1.8vw -1vh; scale: 1.1 } 45% { translate: -1.2vw 0.8vh } 60% { translate: 0.8vw -0.4vh; scale: 1.04; filter: brightness(1.05) blur(0px) } 80% { translate: -0.3vw 0.2vh } 100% { translate: 0 0; scale: 1; filter: brightness(1) blur(0px) }",
+     "secs": 0.45,
+     "ease": "linear"
+    }
+   },
+   "about": "The next shot lands with a jolt: a bright hit and a camera shake that settles. For drops and punchlines.",
+   "tags": [
+    "shake",
+    "impact",
+    "intense",
+    "transition"
+   ]
+  },
+  {
+   "id": "motions/move-glitch-cut",
+   "cat": "transition",
+   "group": "glitch",
+   "name": {
+    "en": "Glitch cut",
+    "pt-BR": "Corte glitch",
+    "es": "Corte glitch",
+    "zh-CN": "Glitch cut",
+    "ja": "Glitch cut",
+    "ko": "Glitch cut"
+   },
+   "kind": "motion",
+   "durationMs": 400,
+   "place": "cut",
+   "lap": true,
+   "motion": {
+    "in": {
+     "name": "motion-cut-in-glitch-cut",
+     "body": "0% { opacity: 0 } 49.9% { opacity: 0 } 50% { opacity: 1; translate: -3vw 0; filter: hue-rotate(80deg) saturate(3) contrast(1.6) } 62% { translate: 2vw 0; clip-path: inset(28% 0 22% 0) } 75% { translate: -1vw 0; clip-path: inset(0 0 0 0); filter: hue-rotate(-40deg) saturate(1.6) contrast(1.3) } 88% { translate: 0.5vw 0 } 100% { opacity: 1; translate: 0 0; filter: hue-rotate(0deg) saturate(1) contrast(1) }",
+     "secs": 0.4,
+     "ease": "linear"
+    },
+    "out": {
+     "name": "motion-cut-out-glitch-cut",
+     "body": "0% { translate: 0 0; filter: hue-rotate(0deg) saturate(1) contrast(1) } 15% { translate: -2vw 0; filter: hue-rotate(70deg) saturate(2.5) contrast(1.4) } 25% { translate: 3vw 0; clip-path: inset(12% 0 30% 0) } 35% { translate: -1vw 0; clip-path: inset(0 0 0 0); filter: hue-rotate(-60deg) saturate(3) contrast(1.8) } 50% { translate: 2vw 0; filter: brightness(1.6) contrast(2) } 100% { translate: 2vw 0; filter: brightness(1.6) contrast(2) }",
+     "secs": 0.4,
+     "ease": "linear"
+    }
+   },
+   "about": "The picture tears and shifts color for a few frames and lands on the next shot. Digital, sharp, never cartoonish.",
+   "tags": [
+    "glitch",
+    "tech",
+    "intense",
+    "transition"
+   ]
+  }
+ ]
+}

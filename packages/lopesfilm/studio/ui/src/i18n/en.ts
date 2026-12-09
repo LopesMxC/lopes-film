@@ -2809,6 +2809,17 @@ export const en = {
       browser: "My browser for research",
       browserHint: "The agent can open the references it finds in your default browser, so you see them too.",
     },
+    claudeLink: {
+      group: 'Claude',
+      notes: 'How you edit',
+      notesHint: 'Write once how you like your videos. Every agent reads this before it edits, on any account.',
+      notesPlaceholder: 'E.g. yellow captions in Montserrat Bold, tight cuts with no pauses, upbeat music kept low, logo at the end.',
+      connect: 'Use in the Claude app',
+      connectHint: 'The Claude app, with your account, memory and projects, edits your videos here. Quit and reopen the Claude app afterwards.',
+      connectButton: 'Connect',
+      connected: 'Connected. Quit and reopen the Claude app to see it among its connectors.',
+      failed: 'Could not connect.',
+    },
     obsidian: {
       group: "Obsidian",
       on: "Save finished videos in Obsidian",

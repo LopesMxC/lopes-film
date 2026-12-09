@@ -150,12 +150,21 @@ if (RAW.length === 0) {
   const { readFileSync } = await import('node:fs');
   await updateNotice(true);
   const { asRun } = await import('../src/skills.mjs');
-  console.log(asRun(readFileSync(new URL('../MANUAL.md', import.meta.url), 'utf8'), RUN));
+  /* how the person edits, written once in Settings: every agent reads it here, with the manual */
+  const notes = await import('../studio/server/prefs.mjs').then((m) => m.readPrefs().editorNotes).catch(() => null);
+  console.log(asRun(readFileSync(new URL('../MANUAL.md', import.meta.url), 'utf8'), RUN)
+    + (notes ? `\n\n## How this person edits\n\nThey wrote this for every film. Follow it unless their request says otherwise:\n\n${notes}\n` : ''));
   process.exit(0);
 }
 if (RAW.length === 1 && (RAW[0] === '--version' || RAW[0] === '-v')) {
   const { readFileSync } = await import('node:fs');
   console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  process.exit(0);
+}
+if (RAW[0] === 'mcp') {
+  /* Lopes.Film as a connector of the Claude app (src/mcp.mjs): stdout is the protocol's alone */
+  await (await import('../src/mcp.mjs')).serveMcp();
+  await new Promise((done) => process.stdout.write('', done));
   process.exit(0);
 }
 if (RAW[0] !== 'update') await updateNotice(RAW[0] === 'open');

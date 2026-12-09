@@ -13,6 +13,7 @@
  *   autoVersions  whether a project open in Studio saves versions of itself while it is worked on (auto-versions.mjs)
  *   showAutoVersions  legacy visibility hint for older clients; the current history dialog uses its type filter
  *   researchBrowser  the person linked their own browser for the agent's research (`get browse` opens a page in it)
+ *   editorNotes   how the person edits, written once (Settings › Agents): every agent reads it with the manual
  *   libraryCategories  the library drawer's categories as the person arranged them (Settings › Advanced): their order and
  *                 the ones turned off, by name (null: Lopes.Film's order, all on); the media always first and on
  */
@@ -23,10 +24,12 @@ import { chooseFolder, chosenFolder } from '../../src/locations.mjs';
 
 /** @typedef {{ scheme: string, custom: Record<string, { base: string, keys: Record<string, string[]> }> }} Keys */
 /** @typedef {{ order: string[], off: string[] }} LibraryCategories */
-/** @typedef {{ proxies: { on: boolean, height: 540 | 720 | 1080 }, seenVersion: string | null, projectsFolder: string | null, keys: Keys | null, autoVersions: boolean, showAutoVersions: boolean, libraryCategories: LibraryCategories | null, researchBrowser: boolean, obsidianOn: boolean, obsidianFolder: string | null }} Prefs */
+/** @typedef {{ proxies: { on: boolean, height: 540 | 720 | 1080 }, seenVersion: string | null, projectsFolder: string | null, keys: Keys | null, autoVersions: boolean, showAutoVersions: boolean, libraryCategories: LibraryCategories | null, researchBrowser: boolean, obsidianOn: boolean, obsidianFolder: string | null, editorNotes: string | null }} Prefs */
 
 /** Proxies on by default, at 720p; versions saved by the person only, and only theirs listed. */
-export const DEFAULT_PREFS = /** @type {Prefs} */ ({ proxies: { on: true, height: 720 }, seenVersion: null, projectsFolder: null, keys: null, autoVersions: false, showAutoVersions: false, libraryCategories: null, researchBrowser: false, obsidianOn: true, obsidianFolder: null });
+export const DEFAULT_PREFS = /** @type {Prefs} */ ({ proxies: { on: true, height: 720 }, seenVersion: null, projectsFolder: null, keys: null, autoVersions: false, showAutoVersions: false, libraryCategories: null, researchBrowser: false, obsidianOn: true, obsidianFolder: null, editorNotes: null });
+/** the person's notes are read with every manual: kept short (about 1,500 tokens) */
+export const NOTES_MAX = 6000;
 const VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const HEIGHTS = [540, 720, 1080];
 
@@ -73,7 +76,7 @@ export function libraryCategoriesOf(raw) {
 
 /** What is kept, each field checked; anything missing or wrong is its default. @param {unknown} raw @returns {Prefs} */
 export function prefsOf(raw) {
-  const p = /** @type {{ proxies?: { on?: unknown, height?: unknown }, seenVersion?: unknown, projectsFolder?: unknown, keys?: unknown, autoVersions?: unknown, showAutoVersions?: unknown, libraryCategories?: unknown, researchBrowser?: unknown, obsidianOn?: unknown, obsidianFolder?: unknown } | null} */ (raw && typeof raw === 'object' ? raw : null);
+  const p = /** @type {{ proxies?: { on?: unknown, height?: unknown }, seenVersion?: unknown, projectsFolder?: unknown, keys?: unknown, autoVersions?: unknown, showAutoVersions?: unknown, libraryCategories?: unknown, researchBrowser?: unknown, obsidianOn?: unknown, obsidianFolder?: unknown, editorNotes?: unknown } | null} */ (raw && typeof raw === 'object' ? raw : null);
   const folder = (/** @type {unknown} */ v) => (typeof v === 'string' && isAbsolute(v) ? resolve(v) : null);
   const height = Number(p?.proxies?.height);
   return {
@@ -90,6 +93,7 @@ export function prefsOf(raw) {
     researchBrowser: p?.researchBrowser === true,
     obsidianOn: p?.obsidianOn !== false,
     obsidianFolder: folder(p?.obsidianFolder),
+    editorNotes: typeof p?.editorNotes === 'string' && p.editorNotes.trim() ? p.editorNotes.trim().slice(0, NOTES_MAX) : null,
   };
 }
 
@@ -109,7 +113,7 @@ export function readPrefs() {
  */
 export function writePrefs(patch) {
   const now = readPrefs();
-  const asked = /** @type {{ proxies?: object, seenVersion?: unknown, projectsFolder?: unknown, keys?: unknown, autoVersions?: unknown, showAutoVersions?: unknown, libraryCategories?: unknown, researchBrowser?: unknown, obsidianOn?: unknown, obsidianFolder?: unknown }} */ (patch && typeof patch === 'object' ? patch : {});
+  const asked = /** @type {{ proxies?: object, seenVersion?: unknown, projectsFolder?: unknown, keys?: unknown, autoVersions?: unknown, showAutoVersions?: unknown, libraryCategories?: unknown, researchBrowser?: unknown, obsidianOn?: unknown, obsidianFolder?: unknown, editorNotes?: unknown }} */ (patch && typeof patch === 'object' ? patch : {});
   const next = prefsOf({ ...now, ...asked, proxies: { ...now.proxies, ...(asked.proxies ?? {}) } });
   const at = file();
   let kept = {};

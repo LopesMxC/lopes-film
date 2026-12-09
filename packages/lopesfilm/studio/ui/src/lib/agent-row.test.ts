@@ -32,9 +32,10 @@ test("an own model not saved is said in the person's language, with the address,
 
 test('a connected agent switches account here when it signs out with its own command; else the row says where', () => {
   const host = { switchAccount: true };
-  assert.equal(switchOffer({ id: 'claude', status: 'ready', signOut: true }, host), 'here');
+  assert.equal(switchOffer({ id: 'codex', status: 'ready', signOut: true }, host), 'here');
   assert.equal(switchOffer({ id: 'deepseek', status: 'ready' }, host), 'elsewhere');
-  assert.equal(switchOffer({ id: 'claude', status: 'ready', signOut: true }, { switchAccount: false }), 'elsewhere', 'an older app');
+  assert.equal(switchOffer({ id: 'codex', status: 'ready', signOut: true }, { switchAccount: false }), 'elsewhere', 'an older app');
+  assert.equal(switchOffer({ id: 'claude', status: 'ready', signOut: true }, host), null, 'Claude switches in its accounts list, nobody signed out');
   assert.equal(switchOffer({ id: 'claude', status: 'off', signOut: true }, host), null);
   assert.equal(switchOffer({ id: 'byok', status: 'ready' }, host), null);
 });

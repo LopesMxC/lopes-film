@@ -7,6 +7,7 @@
  * clips, linking one clip to another, sweeping a highlighter along a clip or dropping crosshair guides.
  */
 import React from 'react';
+import { keepApart } from '@/lib/cursor-apart';
 import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
 import { agentActions, blockKey, CURSOR_SKILLS, MOST_CURSORS, SKILL_UID, spreadBySkill, type AgentAction, type CursorSkill } from '@/lib/agent-cursor';
@@ -155,6 +156,8 @@ const rectOf = (id: string): Rect | null => {
   const el = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
+  /* a clip not drawn (a panel shut, the timeline in its own window) measures 0×0 at the corner: not a place to go */
+  if (r.width < 1 && r.height < 1) return null;
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 };
 
@@ -742,8 +745,9 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         /* a breath of movement on top, so even resting on a clip it is alive */
         const t = now / 1000;
         const wob = 0;
-        const gx = sim.gx + wob * (Math.sin(t * 2.3 + i * 1.7) * 3.2 + Math.sin(t * 5.1 + i) * 1.1);
-        const gy = sim.gy + wob * (Math.cos(t * 1.9 + i * 2.2) * 3.2 + Math.cos(t * 4.3 + i) * 1.1);
+        let gx = sim.gx + wob * (Math.sin(t * 2.3 + i * 1.7) * 3.2 + Math.sin(t * 5.1 + i) * 1.1);
+        let gy = sim.gy + wob * (Math.cos(t * 1.9 + i * 2.2) * 3.2 + Math.cos(t * 4.3 + i) * 1.1);
+        [gx, gy] = keepApart(i, gx, gy, sims.current, nodes.current);
         [sim.x, sim.vx] = damp(sim.x, gx, sim.vx, sim.smooth, dt);
         [sim.y, sim.vy] = damp(sim.y, gy, sim.vy, sim.smooth, dt);
         last_.current = { x: sim.x, y: sim.y };

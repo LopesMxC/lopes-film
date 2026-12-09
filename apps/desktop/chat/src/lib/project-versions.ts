@@ -50,12 +50,14 @@ export interface ProjectVersionEntry {
   undoable?: boolean;
   /** 'background': the agent started it by itself, a background task of its own having come back (no message) */
   origin?: 'background';
+  /** what the turn spent, for its footer's token meter */
+  tokens?: { input: number; cacheRead: number; cacheWrite: number; output: number };
 }
 
 /** Longest believable turn: anything longer most likely means a later write touched updatedAt. */
 const DURATION_MAX_MS = 3 * 60 * 60 * 1000;
 
-function frameOf(asset: Turn): Pick<ProjectVersionEntry, 'agent' | 'model' | 'durationMs' | 'outcome' | 'balance' | 'error' | 'createdAt' | 'settledAt'> {
+function frameOf(asset: Turn): Pick<ProjectVersionEntry, 'agent' | 'model' | 'tokens' | 'durationMs' | 'outcome' | 'balance' | 'error' | 'createdAt' | 'settledAt'> {
   const settled = asset.status === 'ready' || asset.status === 'error' || asset.status === 'cancelled';
   const ms = Date.parse(asset.updatedAt) - Date.parse(asset.createdAt);
   const model = asset.localAgent?.model ?? null;
@@ -68,6 +70,7 @@ function frameOf(asset: Turn): Pick<ProjectVersionEntry, 'agent' | 'model' | 'du
   return {
     ...(agent ? { agent } : {}),
     ...(model ? { model } : {}),
+    ...(asset.localAgent?.tokens ? { tokens: asset.localAgent.tokens } : {}),
     ...(settled && Number.isFinite(ms) && ms > 0 && ms < DURATION_MAX_MS ? { durationMs: ms } : {}),
     ...(outcome ? { outcome } : {}),
     ...(balance ? { balance } : {}),

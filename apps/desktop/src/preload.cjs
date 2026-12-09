@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('lopesfilmNative', {
   /* part of the window as a JPEG (base64), for a reference's picture: null when it could not be taken */
   capture: (rect) => ipcRenderer.invoke('desktop:capture', rect),
 
+  /* this app as a connector of the Claude app (claude-app-link.mjs): → { ok, files } | { ok: false, error } */
+  claudeApp: { link: () => ipcRenderer.invoke('desktop:claude-app:link') },
   /* the window's tabs (tabs.mjs), drawn by the page in Studio's top bar */
   tabs: {
     list: () => ipcRenderer.invoke('desktop:tabs:list'),

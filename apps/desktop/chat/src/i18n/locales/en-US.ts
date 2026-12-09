@@ -117,6 +117,7 @@ export const enUS = {
   },
   agent: {
     contextCompacted: 'Earlier conversation folded into a summary',
+    compacting: 'The conversation got long: the agent summed up what was done so far to spend fewer tokens',
     sessionNotResumed: 'The agent could not reopen its earlier session, so it was given the conversation so far',
     routerSwitched: 'The model hit its limit, so the same task went on with the next one you set up',
     modelGone: 'This agent no longer offers {model}. Choose a model again.',
@@ -392,6 +393,8 @@ export const enUS = {
     progress: 'Done',
     steps: '{n} steps',
     stopped: 'Stopped',
+    tokens: '{n} tokens',
+    tokensDetail: 'Fresh {input} · read from cache {cacheRead} · written to cache {cacheWrite} · output {output}',
     thought: 'Thought for {t}',
     thoughtShort: 'Thought',
     worked: 'Worked {t}',

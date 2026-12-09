@@ -117,6 +117,7 @@ export const es: Words = {
   },
   agent: {
     contextCompacted: 'La conversación anterior se resumió',
+    compacting: 'La conversación se alargó: el agente resumió lo hecho para gastar menos tokens',
     sessionNotResumed: 'El agente no pudo reabrir su sesión anterior; se le pasó la conversación hasta ahora',
     routerSwitched: 'El límite del agente se agotó; la conversación sigue en otro agente',
     modelGone: 'Este agente ya no ofrece {model}. Vuelve a elegir un modelo.',
@@ -385,6 +386,8 @@ export const es: Words = {
     plan: 'Plan · {done}/{total}',
     steps: '{n} pasos',
     stopped: 'Detenido',
+    tokens: '{n} tokens',
+    tokensDetail: 'Nuevos {input} · leídos de caché {cacheRead} · escritos en caché {cacheWrite} · respuesta {output}',
     thought: 'Pensó durante {t}',
     thoughtShort: 'Pensamiento',
     worked: 'Trabajó durante {t}',

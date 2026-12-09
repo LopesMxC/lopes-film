@@ -78,6 +78,18 @@ export function teamAccounts(raw) {
  * The account a new part runs on: of those with no part running on them, the one with the most room left; null when
  * every account has one (the part waits). @param {{ name: string }[]} accounts @param {Map<string, number>} full @param {{ owner: string }[]} running
  */
+/**
+ * The team's accounts but the one the session asking runs on: its CLAUDE_CONFIG_DIR, the computer's own folder
+ * (LOPESFILM_OWN_CLAUDE_DIR, or none) for the computer's own account.
+ * @param {Array<{ name: string, configDir: string | null }>} accounts @param {NodeJS.ProcessEnv} env
+ */
+export function otherAccounts(accounts, env) {
+  const key = (/** @type {string | null | undefined} */ dir) => String(dir || '').replace(/[\\/]+$/, '').toLowerCase();
+  const mine = key(env.CLAUDE_CONFIG_DIR);
+  const own = key(env.LOPESFILM_OWN_CLAUDE_DIR);
+  return accounts.filter((a) => key(a.configDir || own) !== mine);
+}
+
 export function freeAccount(accounts, full, running) {
   const free = accounts.filter((a) => !running.some((t) => t.owner === a.name));
   if (!free.length) return null;
@@ -160,8 +172,10 @@ export async function teamCommand(argv, { cwd = process.cwd(), env = process.env
   for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) o[rest[i].slice(2)] = rest[++i] ?? '';
   const task = (o.task ?? '').trim();
   if (!task) return { code: 2, lines: ['team run: --task is needed: what this part is to do.'] };
-  const accounts = teamAccounts(env.LOPESFILM_TEAM);
-  if (accounts.length < 2) return { code: 3, lines: ['team: no team here (the use is not shared between accounts): do this part yourself.'] };
+  /* never the account the asking session runs on: two Claude Codes on one sign-in renew its single-use token at the
+     same time, and the loser signs that account out (seen: the active account signed out while the team worked) */
+  const accounts = otherAccounts(teamAccounts(env.LOPESFILM_TEAM), env);
+  if (accounts.length < 1) return { code: 3, lines: ['team: no team here (the use is not shared between accounts): do this part yourself.'] };
   const files = (o.files ?? '').split(',').map((f) => f.trim()).filter(Boolean);
   const title = (o.title ?? task).slice(0, 60);
   const fullOf = usage ?? (async (/** @type {any} */ a) => fullness(await claudeUsage(a.configDir)));
@@ -193,7 +207,9 @@ function runClaude({ account, prompt, cwd }) {
     else if (process.env.LOPESFILM_OWN_CLAUDE_DIR) env.CLAUDE_CONFIG_DIR = process.env.LOPESFILM_OWN_CLAUDE_DIR;
     else delete env.CLAUDE_CONFIG_DIR;
     const program = account.path || process.env.LOPESFILM_TEAM_CLAUDE || 'claude';
-    const child = spawn(program, ['-p', prompt, '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash Read Edit Write Glob Grep'], { cwd, env, shell: process.platform === 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    /* the token economy: a part runs on Sonnet (several times cheaper than Opus), unless the person turned it off */
+    const model = process.env.LOPESFILM_ECONOMY === '0' ? [] : ['--model', process.env.CLAUDE_CODE_SUBAGENT_MODEL || 'sonnet'];
+    const child = spawn(program, ['-p', prompt, ...model, '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash Read Edit Write Glob Grep'], { cwd, env, shell: process.platform === 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => { out += d; });

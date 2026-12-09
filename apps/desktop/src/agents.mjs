@@ -1045,6 +1045,19 @@ const CLIENT_INFO = { name: 'lopesfilm-desktop', title: 'Lopes.Film', version: '
 
 /** How long an agent may wait on its model with nothing coming before the turn is stopped. */
 const MODEL_STALL_MS = 5 * 60_000;
+/**
+ * What a turn spent, from its prompt's answer: every model it used (`_meta.quota.model_usage`: Claude Code counts its
+ * helpers there too), else the main loop's `usage`. Fresh input, read from the cache, written to it, output; null when
+ * the agent says nothing.
+ */
+export function turnTokens(r) {
+  const rows = r?._meta?.quota?.model_usage;
+  const of = (u) => ({ input: Number(u?.inputTokens) || 0, cacheRead: Number(u?.cachedReadTokens ?? u?.cachedInputTokens) || 0, cacheWrite: Number(u?.cachedWriteTokens) || 0, output: Number(u?.outputTokens) || 0 });
+  const parts = Array.isArray(rows) && rows.length ? rows.map((row) => of(row?.token_count)) : r?.usage ? [of(r.usage)] : [];
+  if (!parts.length) return null;
+  const sum = parts.reduce((a, b) => ({ input: a.input + b.input, cacheRead: a.cacheRead + b.cacheRead, cacheWrite: a.cacheWrite + b.cacheWrite, output: a.output + b.output }));
+  return sum.input + sum.cacheRead + sum.cacheWrite + sum.output > 0 ? sum : null;
+}
 /* How long an agent may say and run nothing, no command or question out, before its turn is taken as over. */
 const TURN_QUIET_MS = 6 * 60_000;
 /* the same command (title and input) this many times in one turn: the agent is told, then the turn is stopped */
@@ -1643,6 +1656,7 @@ export class AgentSession {
         throw await this.explain(said);
       });
     const r = await Promise.race([asking, gaveUp]).finally(() => clearInterval(watch));
+    this.tokens = turnTokens(r);
     if (stalled && r.stopReason === 'cancelled') throw stallError(this.spec.label, stallMs);
     if (quiet && r.stopReason === 'cancelled') {
       if (this.lastSaid !== 'agent_message_chunk') throw stallError(this.spec.label, quietMs);

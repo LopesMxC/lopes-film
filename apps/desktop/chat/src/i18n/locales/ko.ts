@@ -113,6 +113,7 @@ export const ko: Words = {
   },
   agent: {
     contextCompacted: '이전 대화를 요약으로 정리했습니다',
+    compacting: '대화가 길어져 토큰을 아끼기 위해 에이전트가 지금까지의 내용을 요약했습니다',
     sessionNotResumed: '에이전트가 이전 세션을 열 수 없어 지금까지의 대화를 전달했습니다',
     routerSwitched: '에이전트 한도에 도달해 다른 에이전트로 대화를 이어갑니다',
     modelGone: '이 에이전트는 더 이상 {model}을(를) 제공하지 않습니다. 모델을 다시 선택하세요.',
@@ -381,6 +382,8 @@ export const ko: Words = {
     plan: '계획 · {done}/{total}',
     steps: '{n}단계',
     stopped: '중지됨',
+    tokens: '{n} 토큰',
+    tokensDetail: '신규 {input} · 캐시 읽기 {cacheRead} · 캐시 쓰기 {cacheWrite} · 출력 {output}',
     thought: '{t} 동안 생각함',
     thoughtShort: '생각함',
     worked: '{t} 동안 작업함',

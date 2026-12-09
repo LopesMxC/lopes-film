@@ -31,8 +31,13 @@ export class MediaError extends Error {
 /** @typedef {{ size: number, busy: number, waiting: (() => void)[] }} Slots */
 /** @type {Slots} */
 const SLOTS = { size: 3, busy: 0, waiting: [] };
-/** @type {Slots} */
-const SOUND_SLOTS = { size: 2, busy: 0, waiting: [] };
+/**
+ * What reads a whole file (a waveform, a sound's copy, its loudness): one at a time. Each reads every byte of the
+ * footage, picture too; many videos added at once had several running beside the proxy, and the disk at 100% froze
+ * the editor.
+ * @type {Slots}
+ */
+const SOUND_SLOTS = { size: 1, busy: 0, waiting: [] };
 /** Run `tool` with `args` when one of `slots` is free; resolves with its stdout (`stderr`: its stderr) as a Buffer. */
 async function tool(/** @type {'ffmpeg' | 'ffprobe'} */ name, /** @type {string[]} */ args, slots = SLOTS, stderrOut = false) {
   if (slots.busy >= slots.size) await new Promise((r) => slots.waiting.push(() => r(undefined)));
@@ -58,9 +63,9 @@ async function tool(/** @type {'ffmpeg' | 'ffprobe'} */ name, /** @type {string[
  * held whole: a waveform's samples of a recording of hours would outgrow any buffer.
  * @param {string[]} args @param {(piece: Buffer) => void} take
  */
-async function streamed(args, take) {
-  if (SLOTS.busy >= SLOTS.size) await new Promise((r) => SLOTS.waiting.push(() => r(undefined)));
-  SLOTS.busy++;
+async function streamed(args, take, slots = SLOTS) {
+  if (slots.busy >= slots.size) await new Promise((r) => slots.waiting.push(() => r(undefined)));
+  slots.busy++;
   try {
     await new Promise((resolve, reject) => {
       const child = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -73,8 +78,8 @@ async function streamed(args, take) {
       child.on('close', (code) => (code === 0 ? resolve(undefined) : reject(new MediaError(said.trim().split('\n').pop() || `ffmpeg exited with ${code}`))));
     });
   } finally {
-    SLOTS.busy--;
-    SLOTS.waiting.shift()?.();
+    slots.busy--;
+    slots.waiting.shift()?.();
   }
 }
 
@@ -179,7 +184,7 @@ export async function waveform(root, rel) {
   const { abs, key } = await source(root, rel);
   const bytes = await cached(root, 'waves', `${key}.json`, async () => {
     const peaks = peakCounter();
-    await streamed(['-v', 'error', '-i', abs, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], peaks.add);
+    await streamed(['-v', 'error', '-i', abs, '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], peaks.add, SOUND_SLOTS);
     return Buffer.from(JSON.stringify(peaks.done()));
   });
   return JSON.parse(bytes.toString());
@@ -311,7 +316,7 @@ export async function loudness(root, rel, from = 0, to) {
   const bytes = await cached(root, 'loudness', `${key}-${span}.json`, async () => {
     if (!(await probe(root, rel)).audio) return Buffer.from(JSON.stringify({ lufs: null, peak: null }));
     const part = ['-ss', String(from), ...(to == null ? [] : ['-t', String(to - from)])];
-    const log = (await tool('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', ...part, '-i', abs, '-map', '0:a:0', '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], SLOTS, true)).toString();
+    const log = (await tool('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', ...part, '-i', abs, '-map', '0:a:0', '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], SOUND_SLOTS, true)).toString();
     return Buffer.from(JSON.stringify(loudnessOf(log)));
   });
   return JSON.parse(bytes.toString());

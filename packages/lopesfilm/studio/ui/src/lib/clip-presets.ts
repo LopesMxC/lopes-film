@@ -91,7 +91,7 @@ export function cutCardKeyframes(out: Preset, into: Preset, blur: number): strin
 }
 
 /**
- * A transition of two shots moving at once (a library transition with `lap`, library/catalogs/transitions-move.json):
+ * A transition of two shots moving at once (a library transition with `lap`, library/catalogs/transitions-pro.json):
  * on a cut whose incoming clip overlaps the outgoing one, the incoming clip's way in (`motion-cut-in-<name>`, from its
  * start, filling backwards) and the outgoing one's way out (`motion-cut-out-<name>`, to its end, filling forwards),
  * each as long as the overlap. Apart from the clip's own in and out (presetsOn), which they leave as they are.

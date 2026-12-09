@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { chain, cleanAudio } from './audio-clean.mjs';
 
 test('chain builds filters for each option', () => {
-  assert.match(chain({ denoise: 'strong' }), /arnndn=m=bd.rnnn:mix=1,afftdn=nr=11/);
+  assert.match(chain({ denoise: 'strong' }), /arnndn=m=bd.rnnn:mix=1,afftdn=nr=15.*anlmdn=s=9/);
   assert.match(chain({ voice: true }), /arnndn=m=sh.rnnn/);
   assert.match(chain({ voice: true }), /deesser/);
   assert.match(chain({ hum: '50' }), /equalizer=f=150/);
@@ -56,9 +56,19 @@ test('filters this ffmpeg lacks are left out, quoted commas kept', () => {
 import { DEREVERB } from './audio-clean.mjs';
 test('dereverb adds a fast gate, a spectral pass and a low-mid cut, and rejects an unknown level', () => {
   const c = chainOf({ denoise: 'off', dereverb: 'medium', normalize: false });
-  assert.match(c, /agate=threshold=0\.035:ratio=3/);
+  assert.match(c, /agate=threshold=0\.04:ratio=4/);
   assert.match(c, /equalizer=f=320/);
   assert.throws(() => chainOf({ dereverb: 'huge' }), /dereverb is one of/);
   assert.equal(chainOf({ denoise: 'off', normalize: false }).includes('agate'), false);
   assert.deepEqual(Object.keys(DEREVERB), ['off', 'light', 'medium', 'strong']);
+});
+
+test('a cleaned video keeps its picture copied only when the player can play it there, else made H.264', async () => {
+  const { copyable } = await import('./audio-clean.mjs');
+  assert.equal(copyable({ codec_name: 'h264', pix_fmt: 'yuv420p' }), true);
+  assert.equal(copyable({ codec_name: 'hevc', pix_fmt: 'yuv420p10le' }), false, 'an iPhone video');
+  assert.equal(copyable({ codec_name: 'h264', pix_fmt: 'yuv422p10le' }), false, '10-bit H.264');
+  assert.equal(copyable({ codec_name: 'prores' }), false);
+  assert.equal(copyable({}), true, 'no picture: nothing to copy wrong');
+  assert.equal(copyable(null), false, 'not known: made safe');
 });

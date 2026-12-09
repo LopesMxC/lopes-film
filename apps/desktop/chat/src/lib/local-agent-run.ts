@@ -317,6 +317,8 @@ export class LocalAgentTurn {
 
   /** The model that answered, when its session names none (GitHub Copilot's, from its record): for the footer. */
   model: string | null = null;
+  /** What it spent (the token meter on its footer). */
+  tokens: { input: number; cacheRead: number; cacheWrite: number; output: number } | null = null;
 
   apply(update: AcpUpdate): void {
     this.lastEventAt = Date.now();
@@ -560,6 +562,8 @@ export function forgetLocalAgentSessions(agent: LocalAgentId): void {
 export interface AgentContext { used: number; size: number }
 
 const contextByKey = new Map<string, AgentContext>();
+/** Past this many tokens in the conversation, Claude's is compacted before the next message (its tools and prompt alone are ~25k). */
+const COMPACT_AT = 60_000;
 const contextListeners = new Set<() => void>();
 const tellContext = () => { for (const listener of contextListeners) listener(); };
 
@@ -863,6 +867,15 @@ export async function runLocalAgentTurn({
 
     /* where it is and how to work (the project, the `lopesfilm` manual, Studio already open) it was told when the
        session started (apps/desktop src/agents.mjs INSTRUCTIONS): the message goes as the person wrote it */
+    /* the token economy: a conversation grown long (a video done, another asked for) is summed up first, so every
+       request of the next turn does not carry the whole of it again */
+    const filled = contextByKey.get(key);
+    if (agent === 'claude' && filled && filled.used >= COMPACT_AT) {
+      turn.notice('agent.compacting');
+      await bridge.prompt(key, '/compact', undefined).catch(() => null);
+      contextByKey.delete(key);
+      tellContext();
+    }
     const r = await bridge.prompt(key, text, meta, images?.length ? images : undefined);
     /* The answer to the prompt can overtake its last updates (the closing words of its reply): stop
        listening only once they have stopped coming, or the saved reply ends mid-sentence. */
@@ -870,6 +883,7 @@ export async function runLocalAgentTurn({
     if (!r.ok) throw Object.assign(new Error(r.error), { lastTurnId: last().turnId }, r.balance ? { balance: r.balance } : {});
     started(turn);
     turn.model = last().model = r.model ?? null;
+    turn.tokens = last().tokens = r.tokens ?? null;
     return { stopReason: r.stopReason, lastTurnId: last().turnId };
   } finally {
     startedHooks.delete(turn);

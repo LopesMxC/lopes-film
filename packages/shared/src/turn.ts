@@ -53,7 +53,8 @@ export interface Turn {
    * A turn run by a local agent on the person's computer (Codex, Claude Code), kept only there; `model` is the name
    * shown in its menu (e.g. "gpt-5.5 · Medium").
    */
-  localAgent?: { id: string; model?: string | null } | null;
+  /** tokens: what the turn spent (fresh input, read from the cache, written to it, output), for its footer's meter */
+  localAgent?: { id: string; model?: string | null; tokens?: { input: number; cacheRead: number; cacheWrite: number; output: number } | null } | null;
   /** The turn carried pictures. */
   vision?: boolean;
   /** When a stop was asked for, and when it stopped. */

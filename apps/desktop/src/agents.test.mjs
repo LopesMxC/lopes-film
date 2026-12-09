@@ -815,3 +815,12 @@ test('an agent failing the same command again and again is told, then stopped', 
   assert.equal(cancelled, 1);
   assert.deepEqual(s.looped, { what: 'lopesfilm look', times: 6, failed: true });
 });
+
+test('a turn\'s tokens come from every model it used, else from its usage, else none', async () => {
+  const { turnTokens } = await import('./agents.mjs');
+  assert.deepEqual(turnTokens({ usage: { inputTokens: 5, outputTokens: 2, cachedReadTokens: 100, cachedWriteTokens: 10 },
+    _meta: { quota: { model_usage: [{ model: 'opus', token_count: { inputTokens: 5, outputTokens: 2, cachedInputTokens: 100, cachedWriteTokens: 10 } }, { model: 'sonnet', token_count: { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0, cachedWriteTokens: 0 } }] } } }),
+  { input: 6, cacheRead: 100, cacheWrite: 10, output: 3 });
+  assert.deepEqual(turnTokens({ usage: { inputTokens: 1, outputTokens: 1, cachedReadTokens: 0, cachedWriteTokens: 0 } }), { input: 1, cacheRead: 0, cacheWrite: 0, output: 1 });
+  assert.equal(turnTokens({ stopReason: 'end_turn' }), null);
+});

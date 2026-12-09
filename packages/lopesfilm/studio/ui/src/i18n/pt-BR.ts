@@ -3136,6 +3136,17 @@ export const ptBR: Words = {
       browser: "Meu navegador para pesquisa",
       browserHint: "O agente pode abrir as referências que encontrar no seu navegador padrão, para você ver também.",
     },
+    claudeLink: {
+      group: "Claude",
+      notes: "Seu jeito de editar",
+      notesHint: "Escreva uma vez como você gosta dos seus vídeos. Todo agente lê isto antes de editar, em qualquer conta.",
+      notesPlaceholder: "Ex.: legendas amarelas em Montserrat Bold, cortes secos sem respiros, música animada baixinha, logo VERKZ no fim.",
+      connect: "Usar no app Claude",
+      connectHint: "O app Claude, com sua conta, memória e projetos, passa a editar seus vídeos aqui. Feche e abra o app Claude depois.",
+      connectButton: "Conectar",
+      connected: "Conectado. Feche e abra o app Claude para ele aparecer nos conectores.",
+      failed: "Não foi possível conectar.",
+    },
     obsidian: {
       group: "Obsidian",
       on: "Salvar vídeos finalizados no Obsidian",
