@@ -20,3 +20,31 @@ export function keepApart(i: number, gx: number, gy: number, sims: ReadonlyArray
   }
   return [Math.min(w - EDGE_PX, Math.max(EDGE_PX, gx)), Math.min(h - EDGE_PX, Math.max(EDGE_PX, gy))];
 }
+
+type Box = { left: number; top: number; width: number; height: number };
+/**
+ * The part of `r` seen inside `box` (a scrolled panel: the timeline's rows): `r` itself when inside, the seen part when
+ * partly, and when it is scrolled out of sight (a track below the timeline's bottom) a small box just inside the edge
+ * nearest it, so a cursor goes to where the panel would scroll to, never under the window's other panels.
+ */
+export function clipTo(r: Box, box: Box, inset = 8): Box {
+  const left = Math.max(r.left, box.left), top = Math.max(r.top, box.top);
+  const right = Math.min(r.left + r.width, box.left + box.width), bottom = Math.min(r.top + r.height, box.top + box.height);
+  if (right - left >= 4 && bottom - top >= 4) return { left, top, width: right - left, height: bottom - top };
+  const x = Math.min(box.left + box.width - inset, Math.max(box.left + inset, r.left + r.width / 2));
+  const y = Math.min(box.top + box.height - inset, Math.max(box.top + inset, r.top + r.height / 2));
+  return { left: x - 2, top: y - 2, width: 4, height: 4 };
+}
+
+/** `r` (measured off `el`) as seen through every panel around `el` that scrolls or clips its content. */
+export function seenRect(el: Element, r: Box): Box {
+  let out = r;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const b = p.getBoundingClientRect();
+    if (b.width < 8 || b.height < 8) continue;
+    out = clipTo(out, { left: b.left, top: b.top, width: b.width, height: b.height });
+  }
+  return out;
+}

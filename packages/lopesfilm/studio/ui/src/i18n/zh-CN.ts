@@ -2942,6 +2942,8 @@ export const zhCN: Words = {
         pixabay: '免费的图库图片、插画和矢量图，可免费用在你的影片里。',
         brave: 'Brave 自己的独立搜索索引，通过 Brave Search API 提供。',
         tavily: '专为 AI Agent 打造的搜索 API：结果附带网页正文，拿来就能读。',
+        browser: '在你看得见的浏览器窗口里搜索网页：应用内用自带的 Chromium 窗口（几乎不出验证码），否则用 Edge 或 Chrome。可在模型里选 BrowserOS。无需 key。',
+        claudecode: '用你自己的 Claude 账号进行网页搜索（Claude Code 的 WebSearch）。无需 key：安装并登录 Claude Code 即可。',
         keenable: '为 Agent 提供网页搜索和网页读取。不填 key 也能用，填了 key 会放宽限额。',
       },
       addProvider: '新增服务商',

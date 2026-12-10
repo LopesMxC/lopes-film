@@ -12,6 +12,9 @@
  *   → { type: 'ask', id, text }                      a question for the person's agent's own model (askAgent)
  *   → { type: 'ask-cancel', id }                     that question no longer wanted
  *   ← { type: 'answer', id, text | error, code? }    its answer
+ *   → { type: 'search', id, url, item, title, excerpt, query, showMs }   a web search in the app's browser window (search-window.mjs)
+ *   → { type: 'search-cancel', id }                  that search stopped
+ *   ← { type: 'searched', id, hits | error }         what it found
  *   ← { type: 'quit' }                               stop (history is written first)
  *   ← { type: 'working', folders }                   the folders the chat's agents are working in now (not deletable)
  */
@@ -49,8 +52,23 @@ const asking = new Map();
 parent.on('message', ({ data }) => {
   if (data?.type === 'quit') void stop();
   if (data?.type === 'working' && Array.isArray(data.folders)) working = data.folders.filter((f) => typeof f === 'string');
-  if (data?.type === 'answer') asking.get(data.id)?.(data);
+  if (data?.type === 'answer' || data?.type === 'searched') asking.get(data.id)?.(data);
 });
+
+/* the web search of `lopesfilm get` opens in the app's own browser window (providers/browser.mjs looks for this) */
+globalThis.lopesfilmSearchWindow = (/** @type {Record<string, unknown>} */ request, /** @type {AbortSignal} */ signal) => {
+  const id = randomUUID();
+  return new Promise((resolve, reject) => {
+    const cancel = () => { asking.delete(id); send({ type: 'search-cancel', id }); reject(signal.reason ?? new Error('stopped')); };
+    asking.set(id, (answer) => {
+      asking.delete(id);
+      signal.removeEventListener('abort', cancel);
+      if (Array.isArray(answer.hits)) resolve(answer.hits); else reject(new Error(String(answer.error ?? 'The search window gave nothing.')));
+    });
+    signal.addEventListener('abort', cancel, { once: true });
+    send({ type: 'search', id, ...request });
+  });
+};
 
 /**
  * One question answered by the person's agent's own model (the main process picks the agent and asks it, with no

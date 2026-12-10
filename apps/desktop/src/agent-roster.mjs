@@ -101,6 +101,8 @@ export function readChoices(dataDir) {
     claudeAccount: claudeAccounts.some((a) => a.id === raw.claudeAccount) ? raw.claudeAccount : null,
     /* the accounts share the use: when one's limit is up the next carries on (rotateClaudeAccount) */
     claudeShare: raw.claudeShare === true,
+    /* the computer's own account left out (Claude Graft and the like switch it under the app): used only when no other */
+    claudeOwnOff: raw.claudeOwnOff === true && claudeAccounts.length > 0,
   };
 }
 
@@ -291,8 +293,10 @@ export function createRoster(deps) {
   };
   useAccount();
   /* the accounts the use is shared between, read as a session starts: the computer's own, and the app's */
-  deps.useClaudeTeam?.(() => (choices.claudeShare === true && choices.claudeAccounts.length
-    ? [{ name: 'Claude (este computador)', configDir: null, path: null }, ...choices.claudeAccounts.map((a) => ({ name: a.name, configDir: accountFolder(a.id), path: a.path ?? null }))] : null));
+  /** The accounts that take turns: the computer's own (unless left out) and the app's. */
+  const claudeIds = () => [...(choices.claudeOwnOff ? [] : [null]), ...choices.claudeAccounts.map((a) => a.id)];
+  deps.useClaudeTeam?.(() => (choices.claudeShare === true && claudeIds().length > 1
+    ? [...(choices.claudeOwnOff ? [] : [{ name: 'Claude (este computador)', configDir: null, path: null }]), ...choices.claudeAccounts.map((a) => ({ name: a.name, configDir: accountFolder(a.id), path: a.path ?? null }))] : null));
   /** Claude Code accounts that ran out, by id (null: the computer's own): until when they are left alone */
   const usedUp = new Map();
   /** an account's usage (null: the computer's own), as Anthropic says it for that account's sign-in; null when it cannot say */
@@ -376,7 +380,7 @@ export function createRoster(deps) {
       ...(live.connectionIssues[id] ? { connectionIssue: { ...live.connectionIssues[id] } } : {}),
       ...(configurationRevision.has(id) ? { configurationRevision: configurationRevision.get(id) } : {}),
       ...(id === 'byok' && choices.byok ? { byok: { models: choices.byok.models.map((m) => ({ ...m, levels: [...m.levels] })) } } : {}),
-      ...(id === 'claude' ? { claudeAccounts: { active: choices.claudeAccount, share: choices.claudeShare === true, list: choices.claudeAccounts.map((a) => ({ ...a })) } } : {}),
+      ...(id === 'claude' ? { claudeAccounts: { active: choices.claudeAccount, share: choices.claudeShare === true, ownOff: choices.claudeOwnOff === true, list: choices.claudeAccounts.map((a) => ({ ...a })) } } : {}),
     }));
   }
 
@@ -607,7 +611,7 @@ export function createRoster(deps) {
      */
     async balanceClaudeAccount({ idle = false } = {}) {
       if (choices.claudeShare !== true || !idle) return { ok: true, changed: false };
-      const ids = [null, ...choices.claudeAccounts.map((a) => a.id)];
+      const ids = claudeIds();
       if (ids.length < 2) return { ok: true, changed: false };
       const active = choices.claudeAccount ?? null;
       const best = await bestAccount(ids, active, { keep: 10 });
@@ -628,7 +632,7 @@ export function createRoster(deps) {
     async rotateClaudeAccount(until) {
       if (choices.claudeShare !== true) return { ok: false };
       const now = Date.now();
-      const ids = [null, ...choices.claudeAccounts.map((a) => a.id)];
+      const ids = claudeIds();
       if (ids.length < 2) return { ok: false };
       const cool = Number.isFinite(Number(until)) && Number(until) > now ? Math.min(Number(until), now + 8 * 3_600_000) : now + 30 * 60_000;
       usedUp.set(choices.claudeAccount ?? null, cool);
@@ -638,9 +642,16 @@ export function createRoster(deps) {
       const used = await this.useClaudeAccount(best.id);
       return used.ok === false ? used : { ok: true, id: best.id };
     },
+    /** The computer's own account left out (`on`) or used again: left out, an account of the app's takes its place. */
+    async setClaudeOwnOff(on) {
+      if (on === true && !choices.claudeAccounts.length) return { ok: false, error: 'Add another account first.' };
+      save({ ...choices, claudeOwnOff: on === true });
+      return on === true && choices.claudeAccount === null ? this.useClaudeAccount(choices.claudeAccounts[0].id) : { ok: true };
+    },
     async useClaudeAccount(id) {
       const next = id == null || id === '' ? null : String(id);
       if (next !== null && !choices.claudeAccounts.some((a) => a.id === next)) return { ok: false, error: 'No such account.' };
+      if (next === null && choices.claudeOwnOff) return { ok: false, error: 'The computer\'s own account is left out.' };
       cancelSignIn('claude');
       delete live.errors.claude;
       delete live.connectionIssues.claude;
@@ -665,8 +676,10 @@ export function createRoster(deps) {
     async removeClaudeAccount(id) {
       if (!choices.claudeAccounts.some((a) => a.id === id)) return { ok: false };
       const wasActive = choices.claudeAccount === id;
-      save({ ...choices, claudeAccounts: choices.claudeAccounts.filter((a) => a.id !== id), claudeAccount: wasActive ? null : choices.claudeAccount });
-      if (wasActive) await this.useClaudeAccount(null);
+      const rest = choices.claudeAccounts.filter((a) => a.id !== id);
+      const fallback = choices.claudeOwnOff && rest.length ? rest[0].id : null;
+      save({ ...choices, claudeAccounts: rest, claudeOwnOff: choices.claudeOwnOff && rest.length > 0, claudeAccount: wasActive ? fallback : choices.claudeAccount });
+      if (wasActive) await this.useClaudeAccount(fallback);
       try { rmSync(accountFolder(id), { recursive: true, force: true }); } catch { /* kept if it cannot be removed */ }
       keeper.forget(id);
       return { ok: true };

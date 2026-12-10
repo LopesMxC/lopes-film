@@ -2941,6 +2941,8 @@ export const ja: Words = {
         pixabay: '無料のストック画像、イラスト、ベクター。映画に無料で使えます。',
         brave: 'Brave 独自の検索インデックスを Brave Search API で。',
         tavily: 'AI エージェントのための検索 API：ページ本文付きの結果をすぐに読めます。',
+        browser: '見えるブラウザのウィンドウでウェブ検索：アプリ内では専用の Chromium ウィンドウ（キャプチャはほぼ出ません）、それ以外は Edge か Chrome。モデルで BrowserOS も選べます。キー不要。',
+        claudecode: 'あなたの Claude アカウントでのウェブ検索（Claude Code の WebSearch）。キー不要：Claude Code がインストール・ログイン済みなら有効。',
         keenable: 'エージェント向けのウェブ検索とページの読み取り。キーなしで使え、キーがあれば制限が緩みます。',
       },
       addProvider: 'プロバイダーを追加',

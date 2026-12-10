@@ -7,7 +7,7 @@
  * clips, linking one clip to another, sweeping a highlighter along a clip or dropping crosshair guides.
  */
 import React from 'react';
-import { keepApart } from '@/lib/cursor-apart';
+import { keepApart, seenRect } from '@/lib/cursor-apart';
 import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
 import { agentActions, blockKey, CURSOR_SKILLS, MOST_CURSORS, SKILL_UID, spreadBySkill, type AgentAction, type CursorSkill } from '@/lib/agent-cursor';
@@ -106,7 +106,7 @@ function libraryItemFor(action: AgentAction): { rect: Rect; label: string; el: H
   if (!el) return null;
   const r = el.getBoundingClientRect();
   const label = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 24);
-  return { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, label: label || '…', el };
+  return { rect: seenRect(el, { left: r.left, top: r.top, width: r.width, height: r.height }), label: label || '…', el };
 }
 /** The library's panel is opened and closed by the project's view (it listens for this). */
 const askLibrary = (open: boolean) => window.dispatchEvent(new CustomEvent('lopesfilm:agent-library', { detail: { open } }));
@@ -131,7 +131,7 @@ function controlIn(section: string): Rect | null {
     ?? [...box.querySelectorAll('button')].find(seen) ?? (seen(box) ? box : null);
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  return { left: r.left, top: r.top, width: r.width, height: r.height };
+  return seenRect(el, { left: r.left, top: r.top, width: r.width, height: r.height });
 }
 /** Where the cursors wait while the agent thinks: the middle of the picture (else of the window), side by side. */
 function standbyAt(i: number, crew: readonly number[] = FIRST_CREW): { x: number; y: number } {
@@ -152,13 +152,25 @@ const controlEl = (section: string) => () => {
   const box = [...document.querySelectorAll<HTMLElement>(`[data-film-inspector] [data-section="${CSS.escape(section)}"]`)].find((el) => !el.closest('[hidden]'));
   return box?.querySelector('input:not([type=hidden]), [role=slider], select, textarea, [role=switch], button[aria-pressed], button') ?? box ?? null;
 };
+/** A clip on a track scrolled out of the timeline's sight: the timeline scrolls to it (smoothly; the cursor follows it in),
+    as a hand would before working on it. */
+const bringIntoView = (id: string) => {
+  const el = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 && r.height < 1) return;
+  const seen = seenRect(el, { left: r.left, top: r.top, width: r.width, height: r.height });
+  /* its row hidden (even in part), or too little of it showing across to work on */
+  if (seen.height < r.height * 0.9 || seen.width < Math.min(r.width, 40)) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+};
 const rectOf = (id: string): Rect | null => {
   const el = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   /* a clip not drawn (a panel shut, the timeline in its own window) measures 0×0 at the corner: not a place to go */
   if (r.width < 1 && r.height < 1) return null;
-  return { left: r.left, top: r.top, width: r.width, height: r.height };
+  /* a clip on a track scrolled out of the timeline's sight: aimed just inside its edge, never below the window */
+  return seenRect(el, { left: r.left, top: r.top, width: r.width, height: r.height });
 };
 
 /** Where on the timeline film second `atMs` is, measured off a clip drawn there: a small box at it, in the middle of the
@@ -246,6 +258,7 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
     }
     lane.playing = true;
     if (idle.current !== null) { window.clearTimeout(idle.current); idle.current = null; }
+    bringIntoView(action.id);
     const rect = rectOf(action.id) ?? rects.current.get(action.id) ?? null;
     const entry = entries.current.get(action);
     /* a cut is made at its millisecond on the clip as it is drawn now (whole), not at the end of its first half */
@@ -402,6 +415,7 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         const target = block ?? near;
         /* a clip brought in is not drawn yet: the cursor drops it where it goes on the timeline (its second), the box
            then moves onto it once it is there (below) */
+        if (target) bringIntoView(target.id);
         const r = target ? rectOf(target.id) : BRINGS.has(step.kind) ? dropAt(blocks, at ?? 0) : null;
         if (r && target) aim(r, fraction(target), { ...(BRINGS.has(step.kind) ? { carry: step.src?.split('/').pop() ?? '' } : {}), follow: blockEl(target.id) });
         else if (r) aim(r, 0.5, { carry: step.src?.split('/').pop() ?? '' });
@@ -454,7 +468,7 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
      runs; done, it goes to the new file in the library, then back to wait */
   React.useEffect(() => {
     const held = new Map<string, number>();
-    const rectOfEl = (el: Element | null): Rect | null => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 4 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; };
+    const rectOfEl = (el: Element | null): Rect | null => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 4 ? seenRect(el, { left: r.left, top: r.top, width: r.width, height: r.height }) : null; };
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ phase: string; verb: string; src: string; args?: Record<string, unknown>; made?: string }>).detail;
       if (!d) return;
@@ -639,8 +653,10 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         if (!p?.follow || !p.rect) return;
         const el = p.follow();
         if (!el || !el.isConnected) return;
-        const r = el.getBoundingClientRect();
-        if (r.width < 4 || r.height < 4) return;
+        const raw = el.getBoundingClientRect();
+        if (raw.width < 4 || raw.height < 4) return;
+        /* as seen in its panel: while the timeline scrolls a clip in, the cursor stays inside the window and comes in with it */
+        const r = seenRect(el, { left: raw.left, top: raw.top, width: raw.width, height: raw.height });
         if (Math.abs(r.left - p.rect.left) < 0.5 && Math.abs(r.top - p.rect.top) < 0.5 && Math.abs(r.width - p.rect.width) < 0.5 && Math.abs(r.height - p.rect.height) < 0.5) return;
         const f = p.f ?? 0.5;
         const x = r.left + Math.max(2, Math.min(r.width - 2, r.width * f));

@@ -762,7 +762,7 @@ test("Claude Code's accounts: added, chosen and removed without signing anyone o
   assert.equal(active.configDir, folder);
   assert.deepEqual(opened.at(-1), ['claude', folder], 'its sign-in opened with its own folder');
   const listed = r.list().find((a) => a.id === 'claude').claudeAccounts;
-  assert.deepEqual(listed, { active: added.id, share: false, list: [{ id: added.id, name: 'Trabalho' }] });
+  assert.deepEqual(listed, { active: added.id, share: false, ownOff: false, list: [{ id: added.id, name: 'Trabalho' }] });
   assert.equal((await r.addClaudeAccount('Trabalho')).ok, true);
   assert.deepEqual(r.list().find((a) => a.id === 'claude').claudeAccounts.list.map((a) => a.name), ['Trabalho', 'Trabalho 2']);
   await r.useClaudeAccount(null);
@@ -795,6 +795,29 @@ test('sharing the use between Claude accounts: the next one that is not used up 
   const last = await r.rotateClaudeAccount(later);
   assert.equal(last.ok, false);
   assert.equal(last.allUsedUp, true);
+});
+
+test('the computer\'s own Claude account can be left out (Claude Graft switches it): never used, never in turns', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'of-claude-own-off-'));
+  let active = 'unset';
+  const r = roster(dir, undefined, {
+    useClaudeAccount(account) { active = account; },
+    localAgent: async (id) => ({ id, cli: { path: '/bin/claude' }, signedIn: true }),
+    openSignIn: async () => ({ ok: true }),
+    signInWait: { ms: 200, pollMs: 10 },
+  });
+  assert.equal((await r.setClaudeOwnOff(true)).ok, false, 'not with no other account');
+  const a = await r.addClaudeAccount('Pro 1');
+  const b = await r.addClaudeAccount('Max');
+  await r.useClaudeAccount(null);
+  assert.equal((await r.setClaudeOwnOff(true)).ok, true);
+  assert.equal(active.configDir, join(dir, 'claude-accounts', a.id), 'an account of the app\'s takes its place');
+  assert.equal((await r.useClaudeAccount(null)).ok, false);
+  r.setClaudeShare(true);
+  const later = Date.now() + 3_600_000;
+  assert.equal((await r.rotateClaudeAccount(later)).id, b.id);
+  assert.equal((await r.rotateClaudeAccount(later)).ok, false, 'the computer\'s own is not turned to');
+  assert.equal(r.list().find((x) => x.id === 'claude').claudeAccounts.ownOff, true);
 });
 
 test('a new conversation begins on the account with the most room left, only for a real difference and when idle', async () => {

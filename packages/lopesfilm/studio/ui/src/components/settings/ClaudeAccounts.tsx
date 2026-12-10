@@ -36,7 +36,7 @@ export function ClaudeAccounts({ agent, onError }: { agent: HostAgent; onError: 
       .catch((e: unknown) => onError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
   };
-  const rows = [{ id: null as string | null, name: t('settings.agents.claudeAccounts.own'), path: undefined as string | undefined }, ...accounts.list];
+  const rows = [...(accounts.ownOff ? [] : [{ id: null as string | null, name: t('settings.agents.claudeAccounts.own'), path: undefined as string | undefined }]), ...accounts.list];
   const row = 'flex items-center gap-2 rounded-[8px] px-2.5 py-2';
   return (
     <SettingsInset>
@@ -85,11 +85,21 @@ export function ClaudeAccounts({ agent, onError }: { agent: HostAgent; onError: 
                     {t('settings.agents.claudeAccounts.remove')}
                   </button>
                 </>
+              ) : accounts.list.length && host.ownOff ? (
+                /* the computer's own left out: Claude Graft and the like switch it under the app, and its sign-in broke */
+                <button type="button" disabled={busy} title={t('settings.agents.claudeAccounts.ownOffHint')}
+                  className="rounded-[8px] px-2 py-1 text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--bg-field)] hover:text-[var(--text)]"
+                  onClick={() => { if (window.confirm(t('settings.agents.claudeAccounts.ownOffConfirm'))) run(() => host.ownOff!(true)); }}>
+                  {t('settings.agents.claudeAccounts.remove')}
+                </button>
               ) : null}
             </div>
           );
         })}
       </div>
+      {accounts.ownOff && host.ownOff ? (
+        <SettingsButton variant="quiet" disabled={busy} onClick={() => run(() => host.ownOff!(false))}>{t('settings.agents.claudeAccounts.ownBack')}</SettingsButton>
+      ) : null}
       {accounts.list.length >= 1 && host.share ? (
         <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] px-2.5 py-2 hover:bg-[var(--bg-field)]">
           <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--accent)]" checked={accounts.share === true} disabled={busy}

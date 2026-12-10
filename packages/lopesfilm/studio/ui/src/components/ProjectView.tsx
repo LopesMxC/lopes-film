@@ -35,7 +35,7 @@ import { ClipMotionSection, type ClipMotionHost } from '@/components/ClipMotionS
 import { TemplatePicker } from '@/components/TemplatePicker';
 import { isLibraryText, layoutTracks, type TimelineBlock, type TimelineTrack } from '@/lib/timeline-layout';
 import { organizeTracks } from '@/lib/organize-tracks';
-import { useAgentWorking } from '@/lib/agent-working';
+import { tellAgentWorking, useAgentWorking } from '@/lib/agent-working';
 import { filmClipKind, filmDocLoc, filmSrcIsPage, filmSrcKind, filmTrackBadges, parseFilmDocLoc, type FilmBox, type FilmDoc, type FilmOverride } from '@/lib/film';
 import { exactRate, footageFps, setTimecodeFps, snapToFrame, stepFrames } from '@/lib/timecode';
 import { JUMP_FRAMES, loopBack, playStart, shuttleRate } from '@/lib/timeline-keys';
@@ -279,12 +279,15 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   const preview = React.useRef<PreviewHandle>(null);
 
   /* the agent's operations (`lopesfilm edit`): taken by the job runner further down, once the editor's own `edit` exists */
+  const timelineAwayRef = React.useRef(false);
   const agentJobRef = React.useRef<(job: { id: string; ops: Op[]; label?: string }) => void>(() => {});
   /* ── what the agent makes is put on the timeline as it is made ──
      While the agent works in this project (the app tells: its tab is `working`), a media file that appears under
      assets/ and is no clip yet is laid on the timeline by the editor's own insert, its cursor going there, once the
      file has stopped growing. Nothing waits for the agent to finish. */
   const agentWorking = useAgentWorking();
+  const agentWorkingRef = React.useRef(agentWorking);
+  agentWorkingRef.current = agentWorking;
   const workedAt = React.useRef(0);
   if (agentWorking) workedAt.current = Date.now();
   const seenMedia = React.useRef<Set<string> | null>(null);
@@ -864,6 +867,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   /* ── the timeline in a window of its own (lib/timeline-window) ── */
   /* the editor's window: whether the timeline is out in its window now (it says so every second) */
   const [timelineAway, setTimelineAway] = React.useState(false);
+  timelineAwayRef.current = timelineAway;
   const aliveAt = React.useRef(0);
   const told = React.useRef({ seek, pause, toggle, playRange, info });
   told.current = { seek, pause, toggle, playRange, info };
@@ -874,6 +878,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
         if (m.type === 'time') setTimeMs(m.ms);
         else if (m.type === 'info') setInfo(m.info);
         else if (m.type === 'close') window.close();
+        else if (m.type === 'working') tellAgentWorking(m.on);
         return;
       }
       if (m.type === 'alive') {
@@ -885,6 +890,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
           if (told.current.info) link.post({ type: 'info', info: told.current.info });
           link.post({ type: 'time', ms: timeRef.current, playing: player.current.playing });
           link.post({ type: 'select', keys: selectedKeysRef.current });
+          link.post({ type: 'working', on: agentWorkingRef.current });
         }
       } else if (m.type === 'bye') { aliveAt.current = 0; setTimelineAway(false); }
       else if (m.type === 'seek') told.current.seek(m.ms);
@@ -908,6 +914,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   /* both windows tell the selection; the editor's tells where the clips are and the playhead (smooth while playing) */
   React.useEffect(() => { linkRef.current?.post({ type: 'select', keys: selectedKeys }); }, [selectedKeys]);
   React.useEffect(() => { if (!TIMELINE_WINDOW && timelineAway && info) linkRef.current?.post({ type: 'info', info }); }, [info, timelineAway]);
+  React.useEffect(() => { if (!TIMELINE_WINDOW && timelineAway) linkRef.current?.post({ type: 'working', on: agentWorking }); }, [agentWorking, timelineAway]);
   React.useEffect(() => {
     if (TIMELINE_WINDOW || !timelineAway) return undefined;
     const tell = () => linkRef.current?.post({ type: 'time', ms: player.current.time() * 1000, playing: player.current.playing });
@@ -1153,6 +1160,9 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   agentJobRef.current = (job) => {
     agentChain.current = agentChain.current.then(async () => {
       const mine = job.id.startsWith('live-');
+      /* the timeline out in its own window: the cursors are there, so that window takes the job first; this one takes
+         it only if that window did not (closed, gone) */
+      if (!mine && !TIMELINE_WINDOW && timelineAwayRef.current) await new Promise((r) => setTimeout(r, 1500));
       const taken = mine ? true : await api.agentOpsClaim(projectId, job.id).then((r) => r.ok, () => false);
       if (!taken) return;
       agentRun.begin();

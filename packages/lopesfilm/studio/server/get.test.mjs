@@ -52,6 +52,7 @@ function answer(call) {
   if (call.path === '/v1/speech-to-text') {
     return [200, { text: 'One two.', words: [{ type: 'word', text: 'One', start: 0.1, end: 0.4 }, { type: 'spacing', text: ' ', start: 0.4, end: 0.5 }, { type: 'word', text: 'two.', start: 0.5, end: 0.9 }] }];
   }
+  if (call.path === '/openai/v1/audio/transcriptions') return [200, { text: 'One two.', duration: 1, words: [{ word: 'One', start: 0.1, end: 0.4 }, { word: 'two.', start: 0.5, end: 0.9 }] }];
   if (call.path === '/v1/responses') {
     const { lines } = JSON.parse(json().input);
     return [200, { output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ lines: lines.map((l) => FRENCH[l] ?? l) }) }] }] }];
@@ -80,7 +81,7 @@ before(async () => {
   base = `http://127.0.0.1:${service.address().port}`;
   Object.assign(process.env, {
     LOPESFILM_HOME: join(scratch, 'home'), LOPESFILM_LIBRARY: join(scratch, 'library'),
-    LOPESFILM_ELEVENLABS_URL: base, LOPESFILM_FAL_URL: base, LOPESFILM_OPENAI_URL: base, LOPESFILM_MIMO_URL: base,
+    LOPESFILM_ELEVENLABS_URL: base, LOPESFILM_FAL_URL: base, LOPESFILM_OPENAI_URL: base, LOPESFILM_MIMO_URL: base, LOPESFILM_GROQ_URL: base,
   });
   for (const p of [...listProviders(), { env: 'GOOGLE_API_KEY' }]) delete process.env[p.env];
 });
@@ -265,6 +266,16 @@ test('asr: the speech alone is sent, its transcript lands beside the recording, 
   assert.equal(transcribed(), 1, 'transcribed once');
   await runGet(root, 'asr', { src: 'assets/upload/talk.wav', force: true });
   assert.equal(transcribed(), 2, '--force transcribes again');
+});
+
+test('asr: with Groq\'s key in and no service chosen, Groq transcribes, not Whisper on this computer', async () => {
+  await changeSettings((s) => { delete s.use.asr; s.asrService = false; });
+  const root = project();
+  const wav = join(root, 'talk.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1:sample_rate=48000', wav]);
+  const receipt = JSON.parse(await runGet(root, 'asr', { src: 'talk.wav' }));
+  assert.equal(receipt.text, 'One two.');
+  assert.equal(calls[0].path, '/openai/v1/audio/transcriptions');
 });
 
 test('asr: a recording outside assets/ gets its transcript beside it too; the tools\' files are refused', async () => {
@@ -493,7 +504,7 @@ test('lopesfilm get: what can be got here, connected, partly or not at all; wron
     const rest0 = media.filter((v) => v !== 'asr');
     assert.equal(nothing.stdout, `${[...listing(['asr']), '',
       `Not connected here: ${rest0.map(unconnected).join(', ')}. ${CONNECT_ONE}`, '', services()].join('\n')}\n`);
-    assert.match(services(), /^Media services, each used with the person's own key: (?:ACE-Step \(local\) \(music\), )?Brave Search \(web search\), Cartesia \(voice-over\), (?:Coverr \(video search\), )?Doubao \(transcripts\), ElevenLabs \(voice-over, sound effects, music, transcripts\), fal\.ai \(images, video, music, sound effects\), .*Jamendo \(web music\).*, Microsoft Azure \(voice-over\), .*, Tavily \(web search\), .*Xiaomi MiMo \(voice-over, transcripts\)\. In Studio, the Lopes.Film logo at the top left opens Settings/);
+    assert.match(services(), /^Media services, each used with the person's own key: (?:ACE-Step \(local\) \(music\), )?Brave Search \(web search\), Browser \(web search\), Cartesia \(voice-over\), Claude Code \(web search\), (?:Coverr \(video search\), )?Doubao \(transcripts\), ElevenLabs \(voice-over, sound effects, music, transcripts\), fal\.ai \(images, video, music, sound effects\), .*Jamendo \(web music\).*, Microsoft Azure \(voice-over\), .*, Tavily \(web search\), .*Xiaomi MiMo \(voice-over, transcripts\)\. In Studio, the Lopes.Film logo at the top left opens Settings/);
 
     /* partly: what is connected, then one line for the rest with the services that make each, then the services there
        are; never who makes what is connected */
@@ -582,6 +593,9 @@ test('a voice-over spoken again without word timings: the last take\'s transcrip
 });
 
 import { createAsks, getRoute } from './get.mjs';
+/* Claude Code on this machine must not count as a connected web search (providers/claudecode.mjs) */
+process.env.LOPESFILM_CLAUDE_CLI = '';
+process.env.LOPESFILM_SEARCH_BROWSER = '';
 test('what a run makes is put on the timeline as it is made, and the agent is told', async () => {
   const root = project();
   const placed = [];

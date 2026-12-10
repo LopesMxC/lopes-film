@@ -37,6 +37,7 @@ import { Readable, Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as acp from '@agentclientprotocol/sdk';
 import { economyEnv } from './economy-env.mjs';
+import { oneRenewal, signInFile } from './claude-renewal.mjs';
 import { PATH_SEP, childEnvironment, lastPathSource, loginShellEnvironment, loginShellVariables, shellSubset } from './environment.mjs';
 import { tokenProxyEnv } from './lopesfilm-optimizer.mjs';
 import { AGENT_PROGRAMS, HOME_BIN_CANDIDATES, antigravityVersion, chosenProgram, claudeUpdate, claudeVersion, codexAppCopies, codexVersion, desktopApp, detectAgentInstallation, installCommand, laterVersion, notTheAgent, searchReport } from './agent-installation.mjs';
@@ -181,6 +182,8 @@ The project is an Lopes.Film film: pages with window.film, cut together by film.
 \`${run}\` with no arguments and read the manual it prints; follow it. ${which} Studio is already open on this
 project: you never need \`${run} open\` and never open Studio in a browser, and the person exports the film from it.
 Reply in the language the person writes in.
+To search the web, run \`${run} get web-search --query "..."\` (the person watches it in a browser window that opens and
+closes by itself), and \`${run} get web-fetch --url ...\` to read a page: not a web search tool of your own.
 
 Work fast; the person is waiting:
 - The manual and a skill are read once per conversation: never again unless the task needs one you have not read.
@@ -1377,7 +1380,9 @@ export class AgentSession {
   async start() {
     const t0 = Date.now();
     try {
-      const info = await this.open();
+      /* one session of an account at a time while its sign-in is renewed (claude-renewal.mjs) */
+      this.signIn = this.opts.agent === 'claude' ? signInFile(claudeAccount?.configDir ?? null) : null;
+      const info = await oneRenewal(this.signIn, () => this.open());
       this.step = null;
       /* how long the agent took to be ready, by account: the account the app signed in starting slower shows here */
       if (this.opts.agent === 'claude') authTrace('agent opened', { account: claudeAccount?.configDir ? 'app' : 'own', ms: Date.now() - t0, resumed: info?.resumed === true });
@@ -1430,11 +1435,9 @@ export class AgentSession {
     const runCommand = this.opts.binDir ? lopesfilmCommand(this.opts.binDir) : null;
     let instructions = agentInstructions(runCommand);
     /* the app's own agent: what Pi runs with (its whole system prompt is ours), and the web search of `lopesfilm get`
-       (LOPESFILM_GET_WEB lists it) */
-    const own = !harness ? {} : {
-      ...harness.env,
-      LOPESFILM_GET_WEB: '1',
-    };
+       (LOPESFILM_GET_WEB lists it) for every agent */
+    /* every agent searches through `lopesfilm get web-search` (a window the person sees), Claude Code and Codex too */
+    const own = { ...(harness ? harness.env : {}), LOPESFILM_GET_WEB: '1' };
     /* its skills and MCP servers: its maker's, Lopes.Film's skills, and the person's own only those let in (agent-skills.mjs) */
     const skills = this.opts.skills
       ? await sessionSkills(this.opts.agent, { cwd: this.opts.cwd, env: shell, ...this.opts.skills }).catch(() => null) : null;
@@ -1644,7 +1647,7 @@ export class AgentSession {
       }
     }, Math.min(15_000, Math.max(50, Math.min(stallMs, quietMs) / 4)));
     watch.unref?.();
-    const asking = this.conn.agent.request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [...told, ...blocks], ...meta })
+    const ask = () => this.conn.agent.request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [...told, ...blocks], ...meta })
       .catch(async (e) => {
         /* the app's own agent: a service with no balance left is said the same for every service, with its page */
         const own = this.opts.harness?.models?.find((m) => m.id === this.modelNow) ?? this.opts.harness?.models?.[0];
@@ -1655,7 +1658,8 @@ export class AgentSession {
         if (said.code === 'sign-in') noteSignedOut(this.opts.agent);
         throw await this.explain(said);
       });
-    const r = await Promise.race([asking, gaveUp]).finally(() => clearInterval(watch));
+    /* one turn of an account at a time while its sign-in is renewed (claude-renewal.mjs) */
+    const r = await oneRenewal(this.signIn ?? null, () => Promise.race([ask(), gaveUp])).finally(() => clearInterval(watch));
     this.tokens = turnTokens(r);
     if (stalled && r.stopReason === 'cancelled') throw stallError(this.spec.label, stallMs);
     if (quiet && r.stopReason === 'cancelled') {
@@ -1697,17 +1701,24 @@ export class AgentSession {
    */
   noteRepeat(update) {
     if (!this.repeats) return;
-    if (update.sessionUpdate === 'tool_call_update') {
-      /* a call that failed: the same one failing again and again is the loop that cost hours */
-      const key = this.callKeys?.get(update.toolCallId);
-      if (key && update.status === 'failed') this.count(key, 'failed', update);
-      return;
-    }
+    /* a call is known whole only later: its first report carries the input still streaming in (often none at all, a
+       shell command's title just "Terminal"), so every command looked the same and 40 different ones stopped the turn
+       as a loop. Its latest title and input are kept, and it is counted when it ends. */
+    const id = update.toolCallId;
+    if (!id) return;
+    const calls = (this.callKeys ??= new Map());
+    const known = calls.get(id) ?? { title: '', input: null, done: false };
+    if (update.title) known.title = update.title;
+    if (update.rawInput !== undefined && update.rawInput !== null) known.input = update.rawInput;
+    calls.set(id, known);
+    if (known.done || (update.status !== 'completed' && update.status !== 'failed')) return;
+    known.done = true;
     let input = '';
-    try { input = JSON.stringify(update.rawInput ?? null); } catch { /* not plain data */ }
-    const key = `${update.title ?? ''}\u0000${input}`.slice(0, 4000);
-    (this.callKeys ??= new Map()).set(update.toolCallId, key);
-    this.count(key, 'ran', update);
+    try { input = JSON.stringify(known.input); } catch { /* not plain data */ }
+    /* no input known: nothing to compare it with */
+    if (!input || input === 'null' || input === '{}') return;
+    const key = `${known.title}\u0000${input}`.slice(0, 4000);
+    this.count(key, update.status === 'failed' ? 'failed' : 'ran', { ...update, title: known.title });
   }
 
   /** @param {string} key @param {'ran' | 'failed'} how @param {any} update */

@@ -116,7 +116,7 @@ export const SERVICE_VERBS: ProviderVerb[] = ['tts', 'music', 'sfx', 'asr', 'cut
 export const PROVIDER_SITES: Readonly<Record<string, string>> = {
   openai: 'openai.com', google: 'ai.google.dev', azure: 'azure.microsoft.com', elevenlabs: 'elevenlabs.io',
   inworld: 'inworld.ai', cartesia: 'cartesia.ai', openrouter: 'openrouter.ai', fal: 'fal.ai', groq: 'groq.com', mimo: 'platform.xiaomimimo.com',
-  doubao: 'volcengine.com', pexels: 'pexels.com', pixabay: 'pixabay.com', brave: 'brave.com/search/api', tavily: 'tavily.com', keenable: 'keenable.ai',
+  doubao: 'volcengine.com', pexels: 'pexels.com', pixabay: 'pixabay.com', brave: 'brave.com/search/api', tavily: 'tavily.com', keenable: 'keenable.ai', claudecode: 'claude.com/claude-code', browser: 'bing.com',
   unsplash: 'unsplash.com', coverr: 'coverr.co', openverse: 'openverse.org', wikimedia: 'commons.wikimedia.org', nasa: 'images.nasa.gov',
   jina: 'jina.ai', wikipedia: 'wikipedia.org', jamendo: 'jamendo.com',
 };

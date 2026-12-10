@@ -816,6 +816,23 @@ test('an agent failing the same command again and again is told, then stopped', 
   assert.deepEqual(s.looped, { what: 'lopesfilm look', times: 6, failed: true });
 });
 
+test('different commands reported first with no input (their input streams in after) are never taken for a loop', async () => {
+  const { AgentSession } = await import('./agents.mjs');
+  const s = Object.create(AgentSession.prototype);
+  let cancelled = 0;
+  s.steer = async () => 'injected';
+  s.cancel = async () => { cancelled += 1; };
+  s.repeats = new Map(); s.callKeys = new Map(); s.looped = null;
+  /* as Claude Code reports a shell command: "Terminal" and no input, then the command, then its end */
+  for (let i = 0; i < 60; i += 1) {
+    s.noteRepeat({ sessionUpdate: 'tool_call', toolCallId: `t${i}`, title: 'Terminal', rawInput: {}, status: 'pending' });
+    s.noteRepeat({ sessionUpdate: 'tool_call_update', toolCallId: `t${i}`, title: `lopesfilm get image --out a${i}`, rawInput: { command: `lopesfilm get image --out a${i}` } });
+    s.noteRepeat({ sessionUpdate: 'tool_call_update', toolCallId: `t${i}`, status: i % 2 ? 'failed' : 'completed' });
+  }
+  assert.equal(cancelled, 0, '60 different commands, 30 of them failing: no loop');
+  assert.equal(s.looped, null);
+});
+
 test('a turn\'s tokens come from every model it used, else from its usage, else none', async () => {
   const { turnTokens } = await import('./agents.mjs');
   assert.deepEqual(turnTokens({ usage: { inputTokens: 5, outputTokens: 2, cachedReadTokens: 100, cachedWriteTokens: 10 },

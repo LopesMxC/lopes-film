@@ -6,11 +6,16 @@
 import React from 'react';
 import { studioHost, type HostTab } from '@/lib/host';
 
+/* the timeline's own window has no host: the editor's window tells it (lib/timeline-window `working`) */
+let told = false;
+const listeners = new Set<(on: boolean) => void>();
+export function tellAgentWorking(on: boolean) { told = on; for (const l of [...listeners]) l(on); }
+
 export function useAgentWorking(): boolean {
-  const [working, setWorking] = React.useState(false);
+  const [working, setWorking] = React.useState(() => (studioHost?.tabs ? false : told));
   React.useEffect(() => {
     const host = studioHost?.tabs;
-    if (!host) return undefined;
+    if (!host) { listeners.add(setWorking); setWorking(told); return () => { listeners.delete(setWorking); }; }
     let alive = true;
     let self: string | null = null;
     const read = (tabs: HostTab[]) => { if (alive) setWorking(Boolean(self && tabs.find((tab) => tab.id === self)?.working)); };

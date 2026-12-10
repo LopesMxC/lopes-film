@@ -2941,6 +2941,8 @@ export const es: Words = {
         pixabay: 'Imágenes, ilustraciones y vectores de stock gratuitos, libres para usar en tus películas.',
         brave: 'El índice de búsqueda independiente de Brave, a través de la API de Brave Search.',
         tavily: 'Una API de búsqueda hecha para agentes de IA: resultados con el contenido de las páginas, listos para leer.',
+        browser: 'Búsqueda web en una ventana de navegador que ves: en la app, su propia ventana Chromium (casi sin captchas); si no, tu Edge o Chrome. Elige BrowserOS como modelo para buscar allí. Sin clave.',
+        claudecode: 'Búsqueda web con tu propia cuenta de Claude (el WebSearch de Claude Code). Sin clave: activo con Claude Code instalado y conectado.',
         keenable: 'Búsqueda web y lectura de páginas para agentes. Funciona sin clave; una clave amplía sus límites.',
       },
       addProvider: 'Añadir un proveedor',

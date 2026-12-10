@@ -14,6 +14,7 @@ import { utilityProcess } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answerSearch } from './search-window.mjs';
 
 const ENTRY = fileURLToPath(new URL('./studio-process.mjs', import.meta.url));
 const QUIT_WAIT_MS = 10_000;
@@ -89,6 +90,8 @@ function fork({ port, env, onOpen, onBrowser, onAsk, log }) {
       } else if (message?.type === 'open') onOpen(message.url);
       else if (message?.type === 'browser' || message?.type === 'ffmpeg') onBrowser(message);
       else if (message?.type === 'ask' || message?.type === 'ask-cancel') onAsk?.(message, (answer) => child.postMessage(answer));
+      /* a web search in the app's own browser window (search-window.mjs) */
+      else if (message?.type === 'search' || message?.type === 'search-cancel') answerSearch(message, (answer) => child.postMessage(answer));
     });
     child.once('exit', (code) => {
       if (settled) return;

@@ -2937,6 +2937,8 @@ export const ko: Words = {
         pixabay: '무료 스톡 이미지, 일러스트, 벡터로, 영화에 무료로 쓸 수 있습니다.',
         brave: 'Brave 자체의 독립 검색 인덱스를 Brave Search API로 제공합니다.',
         tavily: 'AI 에이전트를 위한 검색 API: 페이지 본문이 담긴 결과를 바로 읽을 수 있습니다.',
+        browser: '보이는 브라우저 창에서 웹 검색: 앱에서는 자체 Chromium 창(캡차가 거의 없음), 그 외에는 Edge나 Chrome. 모델로 BrowserOS를 고를 수 있습니다. 키 없음.',
+        claudecode: '내 Claude 계정으로 웹 검색(Claude Code의 WebSearch). 키 없음: Claude Code가 설치되고 로그인되어 있으면 켜집니다.',
         keenable: '에이전트를 위한 웹 검색과 페이지 읽기. 키 없이도 쓸 수 있고, 키가 있으면 한도가 늘어납니다.',
       },
       addProvider: '제공업체 추가',

@@ -135,6 +135,7 @@ export interface StudioHost {
       use: (id: string | null) => Promise<{ ok: boolean; error?: string }>;
       /** Share the use between the accounts: when one's limit is up, the next carries on. */
       share?: (on: boolean) => Promise<{ ok: boolean }>;
+      ownOff?: (on: boolean) => Promise<{ ok: boolean; error?: string }>;
       /** Each account's use of its plan (null: the computer's own), the windows null when it cannot say. */
       usage?: () => Promise<Array<{ id: string | null; five: { pct: number; resetsAt: number | null } | null; seven: { pct: number; resetsAt: number | null } | null }>>;
       /** A new conversation: begin on the account with the most room left (`idle`: nothing else is running). */
@@ -334,7 +335,7 @@ export interface HostAgent {
   id: HostAgentId;
   name: string;
   /** Claude Code: its accounts (`active` null: the computer's own sign-in) */
-  claudeAccounts?: { active: string | null; share?: boolean; list: Array<{ id: string; name: string; path?: string }> };
+  claudeAccounts?: { active: string | null; share?: boolean; ownOff?: boolean; list: Array<{ id: string; name: string; path?: string }> };
   shown: boolean;
   status: 'ready' | 'off' | 'sign-in' | 'waiting' | 'missing' | 'key' | 'unavailable' | 'checking';
   install?: string | null;

@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { changeSettings, cleanKey, modelFor, providerKey, providersFile, readSettings } from './keys.mjs';
 import { listProviders } from './providers/index.mjs';
 import { startStudio } from './server.mjs';
+/* Claude Code on this machine must not count as a connected web search (providers/claudecode.mjs) */
+process.env.LOPESFILM_CLAUDE_CLI = '';
+process.env.LOPESFILM_SEARCH_BROWSER = '';
 
 /* Lopes.Film's service is asked what it offers: nowhere here (a port that refuses at once) */
 process.env.LOPESFILM_API_URL ??= 'http://127.0.0.1:9';

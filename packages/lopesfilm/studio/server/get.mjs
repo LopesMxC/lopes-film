@@ -21,8 +21,8 @@
  * a chat (`askAgent`), else it goes through the provider chosen for `translate`.
  *
  * Web search and reading web pages (WEB_VERBS) are listed only for an agent without web tools of its own: the app's
- * own agents say so with LOPESFILM_GET_WEB=1 (the CLI asks for them); an agent like Claude Code or Codex searches with
- * its own. Either can run them.
+ * agents say so with LOPESFILM_GET_WEB=1 (the CLI asks for them): every agent of the app does, so its search opens in a
+ * window the person sees (providers/browser.mjs). An agent outside the app searches with its own. Either can run them.
  */
 import { recordUsage } from './usage.mjs';
 import { execFile } from 'node:child_process';
@@ -550,8 +550,12 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
   /* `--via` names one: when it cannot, it says why (no such provider, not this verb, no key) */
   /* transcripts: Whisper large-v3-turbo on this computer comes first; the online service (Voice Studio, ...) only when the
      person chose it in Settings → Services, or names it with --via */
-  const whisperFirst = verb === 'asr' && !via && settings.asrService !== true && !settings.use?.asr;
-  let provider = whisperFirst ? null : await chooseProvider(/** @type {Verb} */ (verb), { via: via ?? null, settings }).catch((e) => { throw usage(e.message); });
+  /* …except Groq: with its key in and nothing chosen, it transcribes (its Whisper takes seconds for what Whisper on a
+     computer with no graphics card takes many minutes) */
+  const groq = verb === 'asr' && !via && !settings.use?.asr && settings.off?.includes?.('groq') !== true
+    ? listProviders().find((p) => p.id === 'groq' && providerKey(p, settings)) ?? null : null;
+  const whisperFirst = verb === 'asr' && !via && !groq && settings.asrService !== true && !settings.use?.asr;
+  let provider = groq ?? (whisperFirst ? null : await chooseProvider(/** @type {Verb} */ (verb), { via: via ?? null, settings }).catch((e) => { throw usage(e.message); }));
   const said = /** @type {string[]} */ ([]);
   /* captions need no service: with none chosen (or none working) they are made on this computer by Whisper */
   const whisperWay = verb === 'asr' && !via;

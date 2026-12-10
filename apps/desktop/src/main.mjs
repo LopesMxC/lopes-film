@@ -1067,6 +1067,7 @@ async function start() {
   agentHandle('desktop:agents:claude-account-add', ({ name }) => roster.addClaudeAccount(String(name ?? '')));
   agentHandle('desktop:agents:claude-account-use', ({ id }) => roster.useClaudeAccount(id == null ? null : String(id)));
   agentHandle('desktop:agents:claude-account-share', ({ on }) => roster.setClaudeShare(on === true));
+  agentHandle('desktop:agents:claude-account-own-off', ({ on }) => roster.setClaudeOwnOff(on === true));
   agentHandle('desktop:agents:claude-account-usage', () => roster.claudeAccountsUsage());
   agentHandle('desktop:agents:claude-account-balance', ({ idle }) => roster.balanceClaudeAccount({ idle: idle === true }));
   agentHandle('desktop:agents:claude-account-rotate', ({ until }) => roster.rotateClaudeAccount(until));
