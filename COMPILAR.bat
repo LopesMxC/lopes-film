@@ -309,11 +309,20 @@ exit /b 0
 :gh_baixar
 echo.
 echo [..] Esperando o GitHub terminar ^(leva uns 15 a 25 minutos por versao^)...
+set "GH_FALHOU="
 gh run watch %RUNID% --exit-status --interval 30
 if errorlevel 1 (
-  echo [ERRO] O build falhou no GitHub.
-  exit /b 1
+  rem as maquinas Mac do GitHub tem fila: um job que nao achou maquina falha sem culpa do codigo. Tenta de novo so os que falharam
+  echo.
+  echo [..] Alguns builds falharam ^(muitas vezes a fila de Mac do GitHub^). Tentando de novo so os que falharam...
+  gh run rerun %RUNID% --failed >nul 2>nul
+  timeout /t 15 /nobreak >nul
+  gh run watch %RUNID% --exit-status --interval 30
+  if errorlevel 1 set "GH_FALHOU=1"
 )
+if defined GH_FALHOU echo.
+if defined GH_FALHOU echo [!!] Mesmo assim alguns builds falharam ^(os marcados com X abaixo^). Baixando os que ficaram prontos.
+if defined GH_FALHOU gh run view %RUNID%
 set "PASTA_GH=%CD%\INSTALADORES\_download_github"
 if exist "%PASTA_GH%" rmdir /s /q "%PASTA_GH%"
 rem baixa tudo o que o build fez (so o que foi pedido: Windows, Mac ou os dois)
@@ -321,6 +330,10 @@ gh run download %RUNID% -D "%PASTA_GH%"
 if errorlevel 1 exit /b 1
 for /r "%PASTA_GH%" %%f in (*.exe *.dmg *.zip) do copy /y "%%f" "INSTALADORES\" >nul
 rmdir /s /q "%PASTA_GH%"
+if defined GH_FALHOU (
+  echo [!!] Instaladores que ficaram prontos copiados. Rode de novo para os que faltaram.
+  exit /b 0
+)
 if /i not "%GH_SISTEMA%"=="mac" if not exist "INSTALADORES\*.exe" (
   echo [ERRO] O GitHub terminou, mas o .exe nao veio no download.
   exit /b 1

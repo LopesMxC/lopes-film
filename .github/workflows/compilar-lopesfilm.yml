@@ -27,12 +27,13 @@ jobs:
           import json, os
           marca, sistema = "${{ inputs.marca }}", "${{ inputs.sistema }}"
           marcas = ["lopes", "global", "verkz"] if marca == "todas" else [marca]
+          # o Mac em UM job por versao (arm64 e x64 na mesma maquina): as maquinas Mac do GitHub tem fila, e 6 jobs
+          # de Mac esperavam ate o GitHub desistir ("not acquired by Runner"); 3 jobs entram bem mais rapido
           alvos = [
-            ("windows-x64", "windows-latest", "--platform=win --arch=x64 --unsigned", "windows"),
-            ("mac-arm64", "macos-latest", "--arch=arm64 --unsigned", "mac"),
-            ("mac-x64", "macos-latest", "--arch=x64 --unsigned", "mac"),
+            ("windows-x64", "windows-latest", "pnpm release --platform=win --arch=x64 --unsigned", "windows"),
+            ("mac", "macos-latest", "pnpm release --arch=arm64 --unsigned && pnpm release --arch=x64 --unsigned", "mac"),
           ]
-          inc = [{"brand": b, "name": n, "os": o, "args": a} for b in marcas for (n, o, a, s) in alvos if sistema in ("todos", s)]
+          inc = [{"brand": b, "name": n, "os": o, "cmd": c} for b in marcas for (n, o, c, s) in alvos if sistema in ("todos", s)]
           open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"include": inc}) + "\n")
 
   build:
@@ -42,6 +43,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.brand }} ${{ matrix.name }}
+    # um job que nao termina em 60 min (fila de Mac, travou) para, em vez de segurar o compilador por horas
+    timeout-minutes: 60
     env:
       LOPESFILM_BRAND: ${{ matrix.brand }}
     steps:
@@ -55,7 +58,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm build
-      - run: pnpm release ${{ matrix.args }}
+      - run: ${{ matrix.cmd }}
         working-directory: apps/desktop
       - uses: actions/upload-artifact@v4
         with:
