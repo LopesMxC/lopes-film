@@ -19,19 +19,24 @@ echo    Lopes.Film - gerar instaladores
 echo  ===============================================
 echo.
 echo    Qual sistema?
-echo      [1] Windows   ^(compila aqui neste PC^)
-echo      [2] Mac       ^(compila no GitHub, nao precisa de Mac^)
-echo      [3] Os dois   ^(Windows aqui; o Mac vai para o GitHub^)
+echo      [1] Windows aqui         ^(compila neste PC^)
+echo      [2] Windows pelo GitHub  ^(compila no GitHub, o PC fica livre^)
+echo      [3] Mac pelo GitHub      ^(nao precisa de Mac^)
+echo      [4] Windows e Mac pelo GitHub
+echo      [5] Windows aqui + Mac pelo GitHub
 echo.
-choice /c 123 /n /m "  Escolha 1, 2 ou 3: "
+choice /c 12345 /n /m "  Escolha 1, 2, 3, 4 ou 5: "
 set "OPCAO=%errorlevel%"
+rem FAZ_WIN: Windows neste PC. GH_SISTEMA: o que vai para o GitHub (windows, mac ou todos)
 set "FAZ_WIN="
-set "FAZ_MAC="
+set "GH_SISTEMA="
 if "%OPCAO%"=="1" set "FAZ_WIN=1"
-if "%OPCAO%"=="2" set "FAZ_MAC=1"
-if "%OPCAO%"=="3" (
+if "%OPCAO%"=="2" set "GH_SISTEMA=windows"
+if "%OPCAO%"=="3" set "GH_SISTEMA=mac"
+if "%OPCAO%"=="4" set "GH_SISTEMA=todos"
+if "%OPCAO%"=="5" (
   set "FAZ_WIN=1"
-  set "FAZ_MAC=1"
+  set "GH_SISTEMA=mac"
 )
 
 echo.
@@ -54,7 +59,7 @@ rem 1) Ferramentas necessarias (instala com winget se faltar)
 rem ---------------------------------------------------------------
 set "FALTOU="
 if defined FAZ_WIN call :ferramentas_windows
-if defined FAZ_MAC call :ferramentas_github
+if defined GH_SISTEMA call :ferramentas_github
 if defined FALTOU (
   echo.
   echo  Instalei o que faltava. FECHE esta janela e rode o COMPILAR.bat de novo.
@@ -64,20 +69,20 @@ if defined FALTOU (
 )
 
 rem ---------------------------------------------------------------
-rem 2) Compilar (o Mac sai primeiro para o GitHub trabalhar em paralelo)
+rem 2) Compilar (o GitHub recebe o pedido primeiro, para trabalhar em paralelo)
 rem ---------------------------------------------------------------
 if not exist "INSTALADORES" mkdir "INSTALADORES"
-if defined FAZ_MAC (
-  call :mac_pedir
-  if errorlevel 1 goto :erro_mac
+if defined GH_SISTEMA (
+  call :gh_pedir
+  if errorlevel 1 goto :erro_gh
 )
 if defined FAZ_WIN (
   call :windows_compilar
   if errorlevel 1 goto :erro
 )
-if defined FAZ_MAC (
-  call :mac_baixar
-  if errorlevel 1 goto :erro_mac
+if defined GH_SISTEMA (
+  call :gh_baixar
+  if errorlevel 1 goto :erro_gh
 )
 
 echo.
@@ -103,9 +108,9 @@ echo  Dica: rode de novo; se persistir, mande o texto do erro para o Claude.
 pause
 exit /b 1
 
-:erro_mac
+:erro_gh
 echo.
-echo  [ERRO] O instalador do Mac nao ficou pronto. Role a janela para cima para ver o motivo.
+echo  [ERRO] O instalador do GitHub nao ficou pronto. Role a janela para cima para ver o motivo.
 if defined RUN_URL echo  Detalhes do build no GitHub: %RUN_URL%
 if exist "INSTALADORES\*.exe" echo  O instalador do Windows esta em: %CD%\INSTALADORES
 echo  Dica: rode de novo; se persistir, mande o texto do erro para o Claude.
@@ -187,9 +192,9 @@ if not "!RESULTADO!"=="0" if !TENTATIVA! LSS 3 (
 exit /b !RESULTADO!
 
 rem ---------------------------------------------------------------
-rem Mac pelo GitHub: envia o codigo, pede o build e depois baixa o .dmg
+rem Pelo GitHub (Windows, Mac ou os dois): envia o codigo, pede o build e depois baixa os instaladores
 rem ---------------------------------------------------------------
-:mac_pedir
+:gh_pedir
 echo.
 echo [..] Conectando no GitHub...
 gh auth status >nul 2>nul
@@ -215,7 +220,7 @@ if errorlevel 1 git config user.name "%GHUSER%"
 git config user.email >nul 2>nul
 if errorlevel 1 git config user.email "%GHUSER%@users.noreply.github.com"
 
-rem Repositorio publico no GitHub (cria na primeira vez; publico = minutos de Mac gratis)
+rem Repositorio publico no GitHub (cria na primeira vez; publico = minutos de Windows e Mac gratis)
 set "REPO=lopes-film"
 set "REMOTO="
 for /f "usebackq delims=" %%r in (`git remote get-url origin 2^>nul`) do set "REMOTO=%%r"
@@ -228,7 +233,7 @@ if not defined REMOTO (
   )
   git remote add origin "https://github.com/%GHUSER%/%REPO%.git"
 )
-rem Garante que o repositorio e publico (privado gasta os minutos de Mac do plano)
+rem Garante que o repositorio e publico (privado gasta os minutos do plano)
 set "VISIB="
 for /f "usebackq delims=" %%v in (`gh repo view "%GHUSER%/%REPO%" --json visibility --jq .visibility 2^>nul`) do set "VISIB=%%v"
 if /i "%VISIB%"=="PRIVATE" (
@@ -261,63 +266,68 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem Pede o build so do Mac (guarda o ultimo build antes, para achar o novo depois)
+rem Pede o build do que foi escolhido (guarda o ultimo build antes, para achar o novo depois)
 set "ANTES="
 for /f "usebackq delims=" %%i in (`gh run list --workflow compilar-lopesfilm.yml --event workflow_dispatch --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul`) do set "ANTES=%%i"
-echo [..] Pedindo o build do Mac no GitHub ^(%MARCA%^)...
+echo [..] Pedindo o build no GitHub ^(%MARCA%, %GH_SISTEMA%^)...
 set /a TENTATIVA=0
-:mac_disparar
+:gh_disparar
 set /a TENTATIVA+=1
-gh workflow run compilar-lopesfilm.yml --ref %RAMO% -f marca=%MARCA% -f sistema=mac >nul 2>nul
-if not errorlevel 1 goto :mac_achar
+gh workflow run compilar-lopesfilm.yml --ref %RAMO% -f marca=%MARCA% -f sistema=%GH_SISTEMA% >nul 2>nul
+if not errorlevel 1 goto :gh_achar
 if %TENTATIVA% GEQ 6 (
   echo [ERRO] O GitHub nao aceitou o pedido de build. Resposta do GitHub:
-  gh workflow run compilar-lopesfilm.yml --ref %RAMO% -f marca=%MARCA% -f sistema=mac
+  gh workflow run compilar-lopesfilm.yml --ref %RAMO% -f marca=%MARCA% -f sistema=%GH_SISTEMA%
   exit /b 1
 )
 timeout /t 10 /nobreak >nul
-goto :mac_disparar
+goto :gh_disparar
 
-:mac_achar
+:gh_achar
 set "RUNID="
 set /a TENTATIVA=0
-:mac_achar_loop
+:gh_achar_loop
 set /a TENTATIVA+=1
 timeout /t 5 /nobreak >nul
 set "ULTIMO="
 for /f "usebackq delims=" %%i in (`gh run list --workflow compilar-lopesfilm.yml --event workflow_dispatch --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul`) do set "ULTIMO=%%i"
 if defined ULTIMO if not "%ULTIMO%"=="%ANTES%" if not "%ULTIMO%"=="null" set "RUNID=%ULTIMO%"
-if defined RUNID goto :mac_achou
+if defined RUNID goto :gh_achou
 if %TENTATIVA% GEQ 24 (
   echo [ERRO] Pedi o build, mas nao encontrei ele no GitHub.
   exit /b 1
 )
-goto :mac_achar_loop
+goto :gh_achar_loop
 
-:mac_achou
+:gh_achou
 set "RUN_URL="
 for /f "usebackq delims=" %%u in (`gh run view %RUNID% --json url --jq .url`) do set "RUN_URL=%%u"
-echo [ok] Build rodando no GitHub ^(Mac^). Acompanhe em:
+echo [ok] Build rodando no GitHub ^(%GH_SISTEMA%^). Acompanhe em:
 echo     %RUN_URL%
 exit /b 0
 
-:mac_baixar
+:gh_baixar
 echo.
-echo [..] Esperando o GitHub terminar ^(a primeira vez leva uns 15 a 25 minutos por versao^)...
+echo [..] Esperando o GitHub terminar ^(leva uns 15 a 25 minutos por versao^)...
 gh run watch %RUNID% --exit-status --interval 30
 if errorlevel 1 (
   echo [ERRO] O build falhou no GitHub.
   exit /b 1
 )
-set "PASTA_MAC=%CD%\INSTALADORES\_download_mac"
-if exist "%PASTA_MAC%" rmdir /s /q "%PASTA_MAC%"
-gh run download %RUNID% -p "*-mac-*" -D "%PASTA_MAC%"
+set "PASTA_GH=%CD%\INSTALADORES\_download_github"
+if exist "%PASTA_GH%" rmdir /s /q "%PASTA_GH%"
+rem baixa tudo o que o build fez (so o que foi pedido: Windows, Mac ou os dois)
+gh run download %RUNID% -D "%PASTA_GH%"
 if errorlevel 1 exit /b 1
-for /r "%PASTA_MAC%" %%f in (*.dmg *.zip) do copy /y "%%f" "INSTALADORES\" >nul
-rmdir /s /q "%PASTA_MAC%"
-if not exist "INSTALADORES\*.dmg" (
+for /r "%PASTA_GH%" %%f in (*.exe *.dmg *.zip) do copy /y "%%f" "INSTALADORES\" >nul
+rmdir /s /q "%PASTA_GH%"
+if /i not "%GH_SISTEMA%"=="mac" if not exist "INSTALADORES\*.exe" (
+  echo [ERRO] O GitHub terminou, mas o .exe nao veio no download.
+  exit /b 1
+)
+if /i not "%GH_SISTEMA%"=="windows" if not exist "INSTALADORES\*.dmg" (
   echo [ERRO] O GitHub terminou, mas o .dmg nao veio no download.
   exit /b 1
 )
-echo [ok] Instaladores do Mac prontos.
+echo [ok] Instaladores do GitHub prontos.
 exit /b 0
