@@ -24,6 +24,8 @@ const VOICES = /** @type {Record<string, [string, string, 'm' | 'f'][]>} */ ({
 const LANGUAGE = /** @type {Record<string, string>} */ ({ 'canopylabs/orpheus-v1-english': 'en', 'canopylabs/orpheus-arabic-saudi': 'ar' });
 /** the most text Orpheus speaks at once */
 const MAX_TEXT = 200;
+/** how long a busy Groq (429) is waited for before the one retry; tests shorten it */
+export const polling = { ms: 20_000 };
 /** the largest file its transcription takes (25 MB on its free tier) */
 const MAX_UPLOAD = 100 * 1024 * 1024;
 
@@ -32,6 +34,9 @@ export default {
   id: 'groq',
   name: NAME,
   env: 'GROQ_API_KEY',
+  /* speech sent as small MP3 (32 kb/s mono): a long recording stays under the free tier's 25 MB (about an hour and a
+     half), where a WAV of it would pass it in 13 minutes and fall back to Whisper on this computer */
+  speechFormat: 'mp3',
   keysUrl: 'https://console.groq.com/keys',
   billingUrl: 'https://console.groq.com/settings/billing',
   pricingUrl: 'https://console.groq.com/docs/models',
@@ -81,7 +86,14 @@ export default {
       form.set('file', upload.blob, upload.name);
       form.set('response_format', 'verbose_json');
       form.append('timestamp_granularities[]', 'word');
-      const body = /** @type {any} */ (await (await send('/audio/transcriptions', { body: form })).json());
+      /* the free tier's limit per minute (a 429): waited out once, not handed to Whisper on this computer at once */
+      const res = await send('/audio/transcriptions', { body: form }).catch(async (/** @type {Error} */ e) => {
+        if (!/answered 429/.test(e.message) || ctx.signal.aborted) throw e;
+        ctx.say('Groq is busy for a moment (its per-minute limit): trying again in 20 s.');
+        await new Promise((r) => setTimeout(r, polling.ms));
+        return send('/audio/transcriptions', { body: form });
+      });
+      const body = /** @type {any} */ (await res.json());
       const words = (Array.isArray(body?.words) ? body.words : [])
         .filter((/** @type {any} */ w) => Number.isFinite(w?.start) && text(w.word))
         .map((/** @type {any} */ w) => ({ token: text(w.word), start: w.start, end: Number.isFinite(w.end) ? w.end : w.start }));

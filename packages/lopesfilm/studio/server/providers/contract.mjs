@@ -26,7 +26,7 @@
  */
 
 /**
- * @typedef {'voice' | 'tts' | 'sfx' | 'music' | 'asr' | 'cutout' | 'image-search' | 'video-search' | 'web-music' | 'image' | 'video' | 'translate' | 'web-search' | 'web-fetch'} Verb
+ * @typedef {'voice' | 'tts' | 'sfx' | 'music' | 'asr' | 'cutout' | 'image-search' | 'video-search' | 'web-music' | 'image' | 'video' | 'translate' | 'web-search' | 'web-fetch' | 'video-watch'} Verb
  */
 
 /**

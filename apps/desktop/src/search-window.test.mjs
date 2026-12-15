@@ -10,3 +10,9 @@ test('the search window looks like Chrome to the engine: no Electron, no app nam
 test('the bar shows what is searched, its text escaped', () => {
   assert.match(barHtml('a <b> & "c"'), /a &lt;b&gt; &amp; &quot;c&quot;/);
 });
+
+test('the search panel takes the right half of the app\'s window (at most 760 px wide), below the tabs', async () => {
+  const { panelBounds } = await import('./search-window.mjs');
+  assert.deepEqual(panelBounds({ width: 1000, height: 700 }), { x: 500, y: 52, width: 486, height: 634 });
+  assert.deepEqual(panelBounds({ width: 2000, height: 1000 }), { x: 1240, y: 52, width: 746, height: 934 });
+});

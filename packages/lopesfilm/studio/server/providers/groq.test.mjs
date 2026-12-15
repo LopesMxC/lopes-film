@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import groq from './groq.mjs';
+import groq, { polling } from './groq.mjs';
 import { wav } from './common.mjs';
 
 const KEY = 'gsk_test_0123456789abcdef';
@@ -63,4 +63,15 @@ test('voices: the chosen model\'s, by gender; another language is said', async (
   const arabic = await groq.run('voice', { language: 'ar', limit: 2 }, ctx({}, 'canopylabs/orpheus-arabic-saudi'));
   assert.deepEqual(arabic.receipt.voices.map((v) => [v.voiceId, v.language]), [['abdullah', 'ar'], ['fahad', 'ar']]);
   assert.equal(arabic.receipt.notes, undefined);
+});
+
+test('transcription: a busy Groq (429) is waited out once, not handed to Whisper here; speech goes as MP3', async () => {
+  polling.ms = 5;
+  let n = 0;
+  reply = () => (++n === 1 ? [429, { error: { message: 'Rate limit reached' } }] : [200, { text: 'ok', words: [{ word: 'ok', start: 0, end: 0.3 }] }]);
+  const mp3 = new Uint8Array(Buffer.concat([Buffer.from('ID3'), Buffer.alloc(50)]));
+  const result = await groq.run('asr', { src: 'a.mp3' }, ctx({ 'a.mp3': mp3 }));
+  assert.equal(n, 2);
+  assert.equal(result.receipt.text, 'ok');
+  assert.equal(groq.speechFormat, 'mp3');
 });

@@ -305,20 +305,23 @@ function lopesfilmJson(folder) {
 const VERSION = /^\d+\.\d+(\.\d+)?([-+][\w.]+)?$/;
 
 /**
- * What a skill is for, as the Skills filter groups them: `edit` (made for editing), `optimize` (saves tokens or time),
- * `function` (adds a capability: media, 3D, research) and `customize` (a look, a brand, a style). A skill says it in
- * its lopesfilm.json (`category`) or its front matter; else it is read from its name and description.
- * @typedef {'edit' | 'optimize' | 'function' | 'customize'} SkillCategory
+ * What a skill is for, as the Skills filter groups them: `edit` (cutting and making films), `motion` (animation,
+ * motion graphics, transitions), `sound` (sound, music, voice), `customize` (design, a look, a brand, a style),
+ * `optimize` (economy: saves tokens or time) and `function` (a tool: media, 3D, research). A skill says it in its
+ * lopesfilm.json (`category`) or its front matter; else it is read from its name and description.
+ * @typedef {'edit' | 'motion' | 'sound' | 'customize' | 'optimize' | 'function'} SkillCategory
  */
-export const SKILL_CATEGORIES = /** @type {const} */ (['edit', 'optimize', 'function', 'customize']);
+export const SKILL_CATEGORIES = /** @type {const} */ (['edit', 'motion', 'sound', 'customize', 'optimize', 'function']);
 
 /** @param {unknown} value @returns {SkillCategory | undefined} */
 const categoryOf = (value) => SKILL_CATEGORIES.find((c) => c === value);
 
-/** A skill's category from its words, when it names none: optimize, then customize, then edit, else function. */
+/** A skill's category from its words, when it names none: optimize, motion, sound, customize, edit, else function. */
 export function inferCategory(/** @type {string} */ name, /** @type {string} */ description, /** @type {string | undefined} */ kind) {
   const words = `${name} ${description}`.toLowerCase();
   if (/token|econom|optimi[sz]|compress|concise|cache|cost|faster|lean/.test(words)) return 'optimize';
+  if (/\b(motion|animat\w*|gsap|remotion|kinetic|lottie|keyframes?|transitions?|hyperframes|choreograph\w*|gestures?)\b/.test(words)) return 'motion';
+  if (/\b(sound|audio|music|voice|sfx|mix|podcast|song)\b/.test(words)) return 'sound';
   if (kind === 'style' || /\b(style|brand|theme|look|custom|persona|template|palette|font|identity)\b/.test(words)) return 'customize';
   if (/\b(edit|cut|trim|timeline|caption|subtitle|splice|color grade|keyframe|storyboard)\b/.test(words)) return 'edit';
   return 'function';
@@ -466,7 +469,7 @@ export const isAlways = (skill, prefs) => {
 };
 
 /** Lopes.Film's own skills by name, in the order agents are given them: how a film is made, its media, its canvas. */
-export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth']);
+export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth', 'qc', 'brand-kit']);
 
 /** Lopes.Film's own skills (coreSkillsDir), which every agent has unless turned off, in CORE_SKILLS's order. @returns {Skill[]} */
 export function coreSkills() {

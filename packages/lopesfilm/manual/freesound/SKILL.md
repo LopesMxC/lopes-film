@@ -7,7 +7,7 @@ category: edit
 # Freesound
 
 Freesound is a library of sounds made by people, each under its own Creative Commons licence. It needs the person's key
-(Settings → Services → Freesound); with none, tell them where to add it and use the offline library (`get sfx-search`).
+(Settings → Services → Freesound); with none, tell them where to add it and use their own packs (`get sfx-search`). Connected, Freesound is where every sound effect comes from, before those packs.
 
 ## Search
 - Words in English, short and concrete: "door slam wood", "rain window", "crowd cheer", not a sentence.

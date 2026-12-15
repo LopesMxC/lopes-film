@@ -48,7 +48,15 @@ const IDLE_MS = 2200;
 const STEP_MAX_MS = 10 * 60_000;
 /** the cursors used to roam the timeline while the agent only thought; now they stay away until there is a change to make */
 const ROAM = false;
-const DRAGGING = new Set(['create', 'move', 'duplicate']);
+const DRAGGING = new Set(['create', 'move', 'duplicate', 'trim']);
+/** what the cursors do while the agent is busy with something other than the film, by its latest step (the chat says
+    it: lopesfilm:agent-activity): reading a file sweeps a highlighter along a clip, a search drags a selection, a
+    command drops measuring guides, writing links one clip to another, the web takes them to the library */
+const ACT_MODE: Record<string, Mode> = { 'files.read': 'highlight', 'files.search': 'select', 'command.run': 'measure', 'files.edit': 'link', think: 'link' };
+const ACT_KEY = (act: string) => (act.startsWith('research.') ? 'web' : act === 'files.read' ? 'read' : act === 'files.search' ? 'search' : act === 'files.edit' ? 'edit' : act === 'command.run' ? 'run' : 'think');
+/** a step older than this no longer steers them */
+const ACT_FRESH_MS = 6000;
+const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 /** what a cursor draws at its clip besides the ring, by the kind of work: a slider it drags, a frame it pulls, a switch it flips */
 const SLIDERS = new Set(['volume', 'speed', 'layer']);
 /** the most cursors at once: the first eight one per skill (lib/agent-cursor CURSOR_SKILLS), the rest helpers a busy
@@ -59,14 +67,13 @@ const SKILL_LANES = CURSOR_SKILLS.length;
     joins them for the rest of the run, so the crew grows with the job instead of stopping at three */
 const FIRST_CREW = [0, 1, 2];
 /** the panels the cursors visit, each with what they point at in it (its controls, its cards) and the panel as a whole */
-const PANELS = ['viewer', 'inspector', 'library', 'timeline', 'chat'] as const;
+const PANELS = ['timeline', 'viewer', 'library', 'inspector'] as const;
 type Panel = (typeof PANELS)[number];
 const PANEL_AT: Record<Panel, { items: string; whole: string }> = {
   viewer: { items: '', whole: '[data-viewer-picture]' },
   inspector: { items: '[data-inspector-panel] input:not([type=hidden]), [data-inspector-panel] button, [data-inspector-panel] [role=slider], [data-inspector-panel] select', whole: '[data-inspector-panel]' },
   library: { items: '[data-library-card], [data-library-audio], [data-library-voice], [data-media-key]', whole: '[data-workspace-library]:not([hidden])' },
   timeline: { items: '[data-block-id]', whole: '[data-timeline]' },
-  chat: { items: '#of-chat button, #of-chat textarea', whole: '#of-chat' },
 };
 /** what a cursor points at in a panel: its controls that are on screen, or else the panel cut in a grid of places */
 function panelRects(panel: Panel): DOMRect[] {
@@ -218,6 +225,17 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
   const crew = React.useRef<number[]>([...FIRST_CREW]);
   const laneSkill = React.useRef<Array<{ skill: CursorSkill; n: number }>>(Array.from({ length: LANES }, (_, i) => ({ skill: CURSOR_SKILLS[i % SKILL_LANES]!, n: 1 })));
   const idle = React.useRef<number | null>(null);
+  /** the agent's latest step while it is not editing the film (lopesfilm:agent-activity, from the chat) */
+  const activity = React.useRef<{ act: string; detail?: string; at: number } | null>(null);
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ phase: 'think' | 'act' | 'done'; act?: string; detail?: string }>).detail;
+      if (!d || d.phase === 'done') return;
+      activity.current = { act: d.phase === 'think' ? 'think' : d.act ?? 'think', ...(d.detail ? { detail: d.detail } : {}), at: Date.now() };
+    };
+    window.addEventListener('lopesfilm:agent-activity', on);
+    return () => window.removeEventListener('lopesfilm:agent-activity', on);
+  }, []);
   /** every short timer a step sets (so leaving cancels them) and whether the cursors opened the library themselves */
   const timers = React.useRef(new Set<number>());
   const openedLibrary = React.useRef(false);
@@ -242,7 +260,20 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
     return () => { for (const e of events) window.removeEventListener(e, mark, { capture: true } as EventListenerOptions); };
   }, []);
 
-  const setPose = React.useCallback((i: number, next: Pose | null) => setPoses((p) => p.map((x, k) => (k === i ? next : x))), []);
+  /** the clip each cursor worked on last, for a click on its label to go back to */
+  const lastClip = React.useRef<Array<{ id: string; kind: string } | null>>(Array.from({ length: LANES }, () => null));
+  const setPose = React.useCallback((i: number, next: Pose | null) => {
+    if (next?.action.id && next.rect && !next.standby && document.querySelector(`[data-block-id="${CSS.escape(next.action.id)}"]`)) lastClip.current[i] = { id: next.action.id, kind: next.action.kind };
+    setPoses((p) => p.map((x, k) => (k === i ? next : x)));
+  }, []);
+  /* its label clicked: the timeline scrolls to that clip, which is selected with the inspector open at what was changed */
+  const goToLast = (i: number) => {
+    const last = lastClip.current[i];
+    if (!last) return;
+    bringIntoView(last.id);
+    const block = blocksOf(tracksNow.current).find((b) => b.id === last.id);
+    if (block) askInspect(block.clipId ?? block.id, sectionFor(last.kind) ?? 'position');
+  };
   const clearAll = React.useCallback(() => { crew.current = [...FIRST_CREW]; for (const id of timers.current) window.clearTimeout(id); timers.current.clear(); if (openedLibrary.current) { openedLibrary.current = false; askLibrary(false); } agentStage.flush(); entries.current.clear(); targets.current = Array.from({ length: LANES }, () => null); setPoses(Array.from({ length: LANES }, () => null)); setShowing(false); setDone({ n: 0, kind: '' }); }, []);
   const play = React.useCallback((i: number) => {
     const lane = lanes.current[i];
@@ -269,7 +300,10 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
       setPose(i, { x, y, rect: r, action, tick: ++tick.current, f, ...extra });
     };
     const was = entry?.before;
-    const f = action.kind === 'cut' && action.ms !== undefined && was && was.endMs > was.startMs ? (action.ms - was.startMs) / (was.endMs - was.startMs) : action.at;
+    const nowBlock = action.kind === 'trim' ? blocksOf(tracksNow.current).find((b) => b.id === action.id) : undefined;
+    /* a trim takes the edge that moved: the start when it changed, else the end */
+    const f = action.kind === 'cut' && action.ms !== undefined && was && was.endMs > was.startMs ? (action.ms - was.startMs) / (was.endMs - was.startMs)
+      : action.kind === 'trim' && was && nowBlock ? (nowBlock.startMs !== was.startMs ? 0.02 : 0.98) : action.at;
     const finish = (ms: number) => {
       lane.timer = window.setTimeout(() => {
         lane.playing = false; lane.timer = null;
@@ -636,6 +670,8 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
   const labelRef = React.useRef((panel: Panel, mode: Mode) => `${panel} · ${mode}`);
   labelRef.current = (panel, mode) => `${t(`agentCursor.panel.${panel}`)} · ${t(`agentCursor.${MODE_LABEL[mode]}`)}`;
   const labelOf = (panel: Panel, mode: Mode) => labelRef.current(panel, mode);
+  const actLabel = React.useRef((key: string) => key);
+  actLabel.current = (key) => t(`agentCursor.act.${key}`);
   const standbyLabel = React.useRef('');
   standbyLabel.current = t('agentCursor.standby');
   const reduce = React.useRef(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -679,6 +715,8 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
     /* each cursor takes the panels in turn (a step apart from the others): the picture, the inspector, the library, the
        timeline, the chat; the panels shut or off screen are passed over */
     const visible = (sim: Sim, i: number) => {
+      const a0 = activity.current && Date.now() - activity.current.at < ACT_FRESH_MS ? activity.current : null;
+      if (a0?.act.startsWith('research.') && i % 2 === 0) { const lib = panelRects('library'); if (lib.length) { sim.panel = 'library'; return lib; } }
       for (let k = 0; k < PANELS.length; k++) {
         const panel = PANELS[(sim.step + i * 2 + k) % PANELS.length]!;
         const rects = panelRects(panel);
@@ -703,9 +741,11 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         }
         const doing = sim.mode !== 'look';
         const waiting = !acting && Boolean(posesRef.current[i]?.standby);
+        /* waiting while the agent works: busy over the film by what it is doing, not going round in place (Still: in place) */
+        const busy = waiting && workingRef.current && !stillRef.current && !reduce.current;
         if ((acting || Boolean(posesRef.current[i]?.rect)) && targets.current[i]) {
           sim.gx = targets.current[i]!.x; sim.gy = targets.current[i]!.y; sim.smooth = FLY_S; sim.look = now + 400; sim.mode = 'look';
-        } else if (waiting) {
+        } else if (waiting && !busy) {
           /* waiting in the middle: the picture may have moved (a panel opened), so the place is measured again */
           /* while the agent thinks they wait in the middle of the picture, going round a figure of eight (∞) together,
              each a third of the way behind the one before; the middle is measured again, a panel may have moved it */
@@ -718,7 +758,7 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
             else { const at = standbyAt(i, crew.current); sim.gx = at.x; sim.gy = at.y; }
           }
           sim.smooth = 0.1; sim.mode = 'look';
-        } else if (ROAM && doing && workingRef.current) {
+        } else if ((ROAM || busy) && doing && workingRef.current) {
           /* a task of its own: first to where it starts, then the drag itself, then it is over */
           if (now >= sim.phaseEnd) {
             if (sim.phase === 0) {
@@ -726,12 +766,14 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
               sim.phaseEnd = now + (sim.mode === 'measure' ? 800 : 520 + ((sim.step * 131 + i * 71) % 300));
             } else { sim.mode = 'look'; sim.look = now + 250; }
           }
-        } else if (ROAM && workingRef.current && now >= sim.look) {
+        } else if ((ROAM || busy) && workingRef.current && now >= sim.look) {
           /* nothing to change: look at the next clip (the lanes a step apart), else drift around the window; now and then, a task */
           sim.step++;
           const all = visible(sim, i);
-          if (all.length > 1 && !reduce.current && (sim.step + i) % 3 !== 0 && crew.current.includes(i)) {
-            const mode = MODES[(sim.step + i * 2) % MODES.length]!;
+          if (all.length > 1 && !reduce.current && (busy || (sim.step + i) % 3 !== 0) && crew.current.includes(i)) {
+            const a0 = activity.current && Date.now() - activity.current.at < ACT_FRESH_MS ? activity.current : null;
+            /* every other turn the cursor does what fits the agent's step; between, its own thing, so they never all match */
+            const mode = a0 && ACT_MODE[a0.act] && (sim.step + i) % 2 === 0 ? ACT_MODE[a0.act]! : MODES[(sim.step + i * 2) % MODES.length]!;
             const a = all[(sim.step * 2 + i * 3) % all.length]!, b = all[(sim.step * 2 + i * 3 + 2 + (i % 3)) % all.length]!;
             sim.mode = mode;
             if (mode === 'select') { sim.ax = Math.min(a.left, b.left) - 6; sim.ay = Math.min(a.top, b.top) - 5; sim.tx = Math.max(a.right, b.right) + 6; sim.ty = Math.max(a.bottom, b.bottom) + 5; }
@@ -753,8 +795,12 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
         }
         const roamLabel = roamLabels.current[i];
         if (roamLabel) {
-          const text = waiting ? 'standby' : `${sim.mode === 'look' ? 'view' : sim.mode} · ${sim.panel}`;
-          if (roamLabel.dataset.text !== text) { roamLabel.dataset.text = text; roamLabel.textContent = waiting ? standbyLabel.current : labelOf(sim.panel, sim.mode); }
+          const a0 = busy && activity.current && Date.now() - activity.current.at < ACT_FRESH_MS ? activity.current : null;
+          const text = a0 ? `act ${a0.act} ${a0.detail ?? ''}` : busy ? `${sim.mode} · ${sim.panel}` : waiting ? 'standby' : `${sim.mode === 'look' ? 'view' : sim.mode} · ${sim.panel}`;
+          if (roamLabel.dataset.text !== text) {
+            roamLabel.dataset.text = text;
+            roamLabel.textContent = a0 ? `${actLabel.current(ACT_KEY(a0.act))}${a0.detail ? ` · ${a0.detail.slice(0, 28)}` : ''}` : busy ? labelOf(sim.panel, sim.mode) : waiting ? standbyLabel.current : labelOf(sim.panel, sim.mode);
+          }
           roamLabel.style.display = waiting ? '' : 'none';
           const role = roleLabels.current[i]; if (role) role.style.display = waiting ? 'none' : '';
         }
@@ -868,10 +914,12 @@ function AgentCursorOn({ tracks, still }: { tracks: readonly TimelineTrack[]; st
               </svg>
               <span key={`ping-${p?.tick ?? 0}-${rect ? 1 : 0}`} className="absolute -left-2.5 -top-2.5 h-5 w-5 rounded-full"
                 style={{ border: `2px solid ${color}`, animation: rect ? 'agent-ping 520ms ease-out both' : 'agent-ping 1500ms ease-out infinite', opacity: drag ? 0 : 1 }} />
-              {drag ? <span className="absolute left-4 top-5 flex h-5 min-w-9 max-w-[140px] items-center overflow-hidden whitespace-nowrap rounded-[5px] px-1.5 text-[10px] font-medium leading-none" style={{ background: `color-mix(in srgb, ${color} 70%, #0b0b0b)`, border: `1px solid ${color}`, opacity: .9, color: '#fff' }}>{p?.carry ?? ''}</span> : null}
-              <span data-agent-skill={who.skill} data-agent-skill-n={who.n} className="absolute left-[18px] top-[18px] whitespace-nowrap rounded-[8px] px-2 py-[3px] text-[11px] font-semibold leading-4 shadow-[0_4px_12px_rgba(0,0,0,.35)]"
+              {drag && p?.carry ? <span className="absolute left-4 top-5 flex h-5 min-w-9 max-w-[140px] items-center overflow-hidden whitespace-nowrap rounded-[5px] px-1.5 text-[10px] font-medium leading-none" style={{ background: `color-mix(in srgb, ${color} 70%, #0b0b0b)`, border: `1px solid ${color}`, opacity: .9, color: '#fff' }}>{p?.carry ?? ''}</span> : null}
+              <span data-agent-skill={who.skill} data-agent-skill-n={who.n} className="pointer-events-auto absolute left-[18px] top-[18px] cursor-pointer whitespace-nowrap rounded-[8px] px-2 py-[3px] text-[11px] font-semibold leading-4 shadow-[0_4px_12px_rgba(0,0,0,.35)]"
+                title={lastClip.current[lane] ? t('agentCursor.goTo') : undefined}
+                onClick={() => goToLast(lane)}
                 style={{ background: color, color: '#0b0b0b', transform: drag ? 'translateY(22px)' : undefined, transition: 'transform 180ms ease-out' }}>
-                <span title={SKILL_UID[who.skill]}>{t(`agentCursor.skill.${who.skill}`)}{who.n > 1 ? ` ${who.n}` : ''}</span> · <span ref={(el) => { roleLabels.current[lane] = el; }}>{p?.standby ? t('agentCursor.standby') : action && rect ? `${t(`agentCursor.${p?.pick ? 'library' : action.kind}`)}${p?.field ? ` · ${t('agentCursor.panel.inspector')}` : ''}` : t('agentCursor.working')}</span><span ref={(el) => { roamLabels.current[lane] = el; }} style={{ display: 'none' }} />
+                <span title={SKILL_UID[who.skill]}>{t(`agentCursor.skill.${who.skill}`)}{who.n > 1 ? ` ${who.n}` : ''}</span> · <span ref={(el) => { roleLabels.current[lane] = el; }}>{p?.standby ? t('agentCursor.standby') : action && rect ? `${t(`agentCursor.${p?.pick ? 'library' : action.kind}`)}${action.kind === 'cut' && action.ms !== undefined ? ` ${clock(action.ms)}` : ''}${p?.field ? ` · ${t('agentCursor.panel.inspector')}` : ''}` : t('agentCursor.working')}</span><span ref={(el) => { roamLabels.current[lane] = el; }} style={{ display: 'none' }} />
               </span>
             </div>
           </React.Fragment>

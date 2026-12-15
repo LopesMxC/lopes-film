@@ -78,8 +78,8 @@ test('a page of the library is taken into a project as a copy under saved/lopesf
   assert.deepEqual(/** @type {any} */ (taken.clip).time, [0, 4]);
   assert.ok(existsSync(join(root, 'saved/lopesfilm/effects-snow/snow.html')));
   assert.ok(JSON.parse(String(/** @type {any} */ (taken.clip).attrs['data-props'])).some((p) => p.var === '--color'));
-  const sound = await takeSaved(root, 'lopesfilm/sounds/whoosh.m4a');
-  assert.deepEqual(sound, { path: 'assets/whoosh.m4a' });
+  const sound = await takeSaved(root, 'lopesfilm/sounds/lopes-whoosh-mini-jet.mp3');
+  assert.deepEqual(sound, { path: 'assets/lopes-whoosh-mini-jet.mp3' });
   await assert.rejects(() => takeSaved(root, 'lopesfilm/../package.json'));
 });
 

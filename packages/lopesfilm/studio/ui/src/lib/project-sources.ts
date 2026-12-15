@@ -64,7 +64,7 @@ export type SkillEntry = {
   /** a way of working (a kind of job) or a look; its place among its kind; its mark */
   kind?: 'workflow' | 'style'; order?: number; icon?: string;
   /** what it is for: the Skills filter */
-  category?: 'edit' | 'optimize' | 'function' | 'customize';
+  category?: 'edit' | 'motion' | 'sound' | 'customize' | 'optimize' | 'function';
   /** addresses of its cover picture and preview video, when it has them */
   cover?: string; preview?: string;
   /** where its source can be read (a repository's address) */

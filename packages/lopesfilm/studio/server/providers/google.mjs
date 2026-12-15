@@ -22,12 +22,20 @@ const MODELS = {
   video: [
     { id: 'gemini-omni-1.2-flash', name: 'Gemini Omni 1.2 Flash' },
   ],
+  'video-watch': [
+    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
+    { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro' },
+  ],
   translate: [
     { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
     { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' },
     { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro' },
   ],
 };
+/** How a video is watched: what is asked, answered with the times it happens at. */
+const WATCH_SYSTEM = 'You watch a video for a video editor, picture and sound together. Answer the question about it in the language it is asked in, '
+  + 'precisely and briefly. Give every moment you name with its time as [mm:ss] or [mm:ss-mm:ss], from the start of the video. '
+  + 'Say what you see and hear, not what you guess; when something cannot be told from the video, say so.';
 /** the image model that makes 1K pictures only */
 const ONE_K_ONLY = 'gemini-3.1-flash-lite-image';
 /* what each model makes, as the canvas offers it (contract.mjs ModelSpec) */
@@ -55,7 +63,7 @@ export default {
   /* AI Studio's keys page is where a key's project shows its billing */
   billingUrl: 'https://aistudio.google.com/apikey',
   pricingUrl: 'https://aistudio.google.com/docs/pricing',
-  verbs: ['voice', 'tts', 'image', 'video', 'asr', 'translate'],
+  verbs: ['voice', 'tts', 'image', 'video', 'asr', 'translate', 'video-watch'],
   models: MODELS,
   async run(verb, args, ctx) {
     const base = serviceUrl('GOOGLE', 'https://generativelanguage.googleapis.com');
@@ -159,6 +167,26 @@ export default {
       });
       const answer = (body?.candidates?.[0]?.content?.parts ?? []).map((/** @type {any} */ p) => String(p?.text ?? '')).join('');
       return { files: [], index: [], receipt: { provider: 'google', model, language: text(args.language), lines: translatedLines(answer, ask.count) }, cost: billedBy(NAME) };
+    }
+    if (verb === 'video-watch') {
+      const src = needed(args, 'src');
+      const question = needed(args, 'question');
+      const model = modelOf(MODELS, 'video-watch', ctx);
+      const bytes = await ctx.read(src);
+      const file = await uploadFile({ blob: new Blob([new Uint8Array(bytes)], { type: 'video/mp4' }), name: 'watch.mp4', size: bytes.length }, base, send);
+      try {
+        await fileReady(file.name, 'take the video', ctx, base, send);
+        const body = await generate(model, {
+          systemInstruction: { parts: [{ text: WATCH_SYSTEM }] },
+          contents: [{ role: 'user', parts: [{ file_data: { mime_type: file.mimeType || 'video/mp4', file_uri: file.uri } }, { text: question }] }],
+        });
+        const answer = (body?.candidates?.[0]?.content?.parts ?? []).map((/** @type {any} */ p) => String(p?.text ?? '')).join('').trim();
+        if (!answer) throw new Error(`${NAME} watched ${src} but gave no answer.`);
+        return { files: [], index: [], receipt: { provider: 'google', model, src, question, answer }, cost: billedBy(NAME) };
+      } finally {
+        /* the copy otherwise stays in the person's Gemini project for up to 48 hours */
+        if (/^files\/[a-z0-9-]+$/i.test(file.name)) await send(`${base}/v1beta/${file.name}`, { method: 'DELETE' }).catch(() => {});
+      }
     }
     if (verb === 'video' && (text(args.audio) || text(args.voice))) {
       throw new Error(`--${text(args.audio) ? 'audio' : 'voice'}: Gemini Omni takes no recording. A person speaks the words written in the prompt in quotes, with the clip's own sound; a clip whose lips follow a recording is fal's.`);

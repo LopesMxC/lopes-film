@@ -879,6 +879,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
         else if (m.type === 'info') setInfo(m.info);
         else if (m.type === 'close') window.close();
         else if (m.type === 'working') tellAgentWorking(m.on);
+        else if (m.type === 'activity') window.dispatchEvent(new CustomEvent('lopesfilm:agent-activity', { detail: m.detail }));
         return;
       }
       if (m.type === 'alive') {
@@ -915,6 +916,13 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
   React.useEffect(() => { linkRef.current?.post({ type: 'select', keys: selectedKeys }); }, [selectedKeys]);
   React.useEffect(() => { if (!TIMELINE_WINDOW && timelineAway && info) linkRef.current?.post({ type: 'info', info }); }, [info, timelineAway]);
   React.useEffect(() => { if (!TIMELINE_WINDOW && timelineAway) linkRef.current?.post({ type: 'working', on: agentWorking }); }, [agentWorking, timelineAway]);
+  /* the agent's steps to the timeline's own window too, where its cursors are */
+  React.useEffect(() => {
+    if (TIMELINE_WINDOW || !timelineAway) return undefined;
+    const on = (e: Event) => { const detail = (e as CustomEvent).detail; if (detail) linkRef.current?.post({ type: 'activity', detail }); };
+    window.addEventListener('lopesfilm:agent-activity', on);
+    return () => window.removeEventListener('lopesfilm:agent-activity', on);
+  }, [timelineAway]);
   React.useEffect(() => {
     if (TIMELINE_WINDOW || !timelineAway) return undefined;
     const tell = () => linkRef.current?.post({ type: 'time', ms: player.current.time() * 1000, playing: player.current.playing });

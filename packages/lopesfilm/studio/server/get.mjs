@@ -30,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FILM_FILE, clipKind } from '../../src/film-doc.mjs';
 import { spokenLines } from './captions.mjs';
@@ -57,6 +57,7 @@ import { soundcraft, FORMATS as MIX_FORMATS } from './soundcraft.mjs';
 import { anicraft, FORMATS as ANIMATION_FORMATS } from './anicraft.mjs';
 import { browse } from './research-browser.mjs';
 import { CALL_TIMEOUT_SEC, callService, servicesHelp } from './custom-services.mjs';
+import { exportsRoot } from '../../src/locations.mjs';
 
 /**
  * @typedef {import('./http.mjs').Req} Req @typedef {import('./http.mjs').Res} Res
@@ -129,6 +130,11 @@ export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
     help: 'Transcribe a recording in the project. Returns a preview of the text and its transcript: a WebVTT of the whole text in pause-separated cues, each labeled with the pause before it; cut only in pauses of 0.12 s or more. What is transcribed already is not done again (--force redoes a recording; synthesized speech never needs it).',
     timeoutSec: 900,
     options: { src: { value: 'path', required: true, path: 'speech' }, force: {} },
+  },
+  'video-watch': {
+    help: 'Have Gemini watch a video in the project (or an exported film, by its full path in the exports folder), picture and sound together, and answer a question about it with times [mm:ss]: its best moments, where something is said or shown, what to use as b-roll, or what is wrong with an exported film (a caption twice, a black frame, sound gone). A light copy is sent (360p, a few frames a second), never the file itself. Needs the person\'s Google (Gemini) key.',
+    timeoutSec: 900,
+    options: { src: { value: 'path', required: true, path: 'clip' }, question: { value: 'text', required: true } },
   },
   cutout: {
     help: 'Take the background out of a picture in the project: the same picture as a PNG, what it is of kept and the rest transparent. Returns its path and size.',
@@ -353,7 +359,7 @@ const NO_OWN_SERVICES = 'The person has added no services of their own. In Studi
 
 /** Each kind of media, in words (finding voices is part of voice-over). */
 const WORDS = /** @type {Record<string, string>} */ ({
-  tts: 'voice-over', music: 'music', sfx: 'sound effects', asr: 'transcripts', cutout: 'backgrounds taken out', image: 'images', 'image-search': 'image search', 'video-search': 'video search', 'web-music': 'web music', 'audio-clean': 'audio cleanup', stabilize: 'video stabilization', 'camera-track': 'camera tracking', 'subject-track': 'subject tracking', 'face-track': 'face tracking', 'web-download': 'downloads from links', 'youtube-music': 'music from YouTube', listen: 'listening', 'sound-find': 'sound search', 'sound-review': 'sound review', breakdown: 'video breakdowns', earshot: 'listening', 'rea-video': 'video breakdowns', 'cutout-video': 'video background removal', stems: 'voice and music split', upscale: 'upscaling', eyes: 'eye contact', effectcraft: 'motion graphics', figcraft: 'design', vectorcraft: 'vector drawings', interpolate: 'smooth slow motion', autoedit: 'automatic cuts', soundcraft: 'sound mixing', anicraft: 'animation', browse: 'browser',
+  tts: 'voice-over', music: 'music', sfx: 'sound effects', asr: 'transcripts', 'video-watch': 'video watching', cutout: 'backgrounds taken out', image: 'images', 'image-search': 'image search', 'video-search': 'video search', 'web-music': 'web music', 'audio-clean': 'audio cleanup', stabilize: 'video stabilization', 'camera-track': 'camera tracking', 'subject-track': 'subject tracking', 'face-track': 'face tracking', 'web-download': 'downloads from links', 'youtube-music': 'music from YouTube', listen: 'listening', 'sound-find': 'sound search', 'sound-review': 'sound review', breakdown: 'video breakdowns', earshot: 'listening', 'rea-video': 'video breakdowns', 'cutout-video': 'video background removal', stems: 'voice and music split', upscale: 'upscaling', eyes: 'eye contact', effectcraft: 'motion graphics', figcraft: 'design', vectorcraft: 'vector drawings', interpolate: 'smooth slow motion', autoedit: 'automatic cuts', soundcraft: 'sound mixing', anicraft: 'animation', browse: 'browser',
   video: 'video', translate: 'subtitle translation', 'web-search': 'web search',
 });
 /** The media services `get` can use, by name (none comes first), what each makes, and where the person connects them. */
@@ -450,10 +456,18 @@ export async function checkArgs(root, verb, given) {
   return args;
 }
 
+/** A file in the exports folder, by its absolute path, or null. @param {string} path */
+function exportedFile(path) {
+  const abs = resolve(path);
+  const from = relative(exportsRoot(), abs);
+  return from && !from.startsWith('..') && !isAbsolute(from) ? abs : null;
+}
+
 /** A file of the project the option names, of the kind it wants. @param {string} root @param {string} rel @param {string} name @param {'speech' | 'picture' | 'clip' | 'media'} want */
 async function projectFile(root, rel, name, want) {
   let abs;
-  try { abs = inside(root, rel); } catch { throw usage(`--${name} ${rel} is not a path inside the project`); }
+  /* a video also from the exports folder: an exported film is watched where it was written (video-watch, the qc skill) */
+  try { abs = inside(root, rel); } catch { abs = want === 'clip' ? exportedFile(rel) : null; if (!abs) throw usage(`--${name} ${rel} is not a path inside the project${want === 'clip' ? ' or the exports folder' : ''}`); }
   if (!(await stat(abs).catch(() => null))?.isFile()) throw usage(`--${name} ${rel} is not in the project`);
   const kind = clipKind(rel);
   if (want === 'speech' ? kind !== 'sound' && kind !== 'video' : want === 'clip' ? kind !== 'video' : want === 'media' ? kind !== 'video' && kind !== 'still' : kind !== 'still') {
@@ -552,7 +566,8 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
      person chose it in Settings → Services, or names it with --via */
   /* …except Groq: with its key in and nothing chosen, it transcribes (its Whisper takes seconds for what Whisper on a
      computer with no graphics card takes many minutes) */
-  const groq = verb === 'asr' && !via && !settings.use?.asr && settings.off?.includes?.('groq') !== true
+  /* (Whisper chosen here counts as nothing chosen: with Groq's key in, the person wants it fast) */
+  const groq = verb === 'asr' && !via && (!settings.use?.asr || settings.use.asr === 'local') && settings.off?.includes?.('groq') !== true
     ? listProviders().find((p) => p.id === 'groq' && providerKey(p, settings)) ?? null : null;
   const whisperFirst = verb === 'asr' && !via && !groq && settings.asrService !== true && !settings.use?.asr;
   let provider = groq ?? (whisperFirst ? null : await chooseProvider(/** @type {Verb} */ (verb), { via: via ?? null, settings }).catch((e) => { throw usage(e.message); }));
@@ -588,7 +603,7 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
     root,
     signal: clock.signal,
     say: (/** @type {string} */ line) => { said.push(line); },
-    read: (/** @type {string} */ path) => readInput(root, path, verb === 'asr' && path === args.src, clock.signal, provider.speechFormat),
+    read: (/** @type {string} */ path) => (verb === 'video-watch' && path === args.src ? watchCopyOf(exportedFile(path) ?? inside(root, path), clock.signal) : readInput(root, path, verb === 'asr' && path === args.src, clock.signal, provider.speechFormat)),
   };
   try {
     if (verb === 'video' && !yes) {
@@ -687,6 +702,22 @@ async function readInput(root, rel, speech, signal, speechFormat) {
       : `${rel} is too large to send (${Math.round(bytes.length / 1e6)} MB); use a smaller picture.`);
   }
   return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+/**
+ * A video as a model watches it: 360p, 2 frames a second, mono speech, small enough to send (a minute is about 2 MB;
+ * Gemini looks at about one frame a second anyway).
+ * @param {string} abs @param {AbortSignal} signal @returns {Promise<Uint8Array>}
+ */
+export function watchCopyOf(abs, signal) {
+  return new Promise((done, fail) => {
+    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-i', abs, '-vf', 'scale=-2:360,fps=2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '34',
+      '-c:a', 'aac', '-ac', '1', '-b:a', '32k', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'],
+    { signal, windowsHide: true, encoding: 'buffer', maxBuffer: MAX_INPUT_BYTES }, (error, out) => {
+      if (error) return fail(new GetError(`Could not make a light copy of ${basename(abs)} to watch (FFmpeg): ${String(error.message).split('\n')[0]}`));
+      done(new Uint8Array(out.buffer, out.byteOffset, out.byteLength));
+    });
+  });
 }
 
 /**

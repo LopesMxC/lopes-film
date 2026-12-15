@@ -375,7 +375,7 @@ test("a cover's format is what its bytes are, and a cover chosen before goes whe
 test("Lopes.Film's own skills: in order, each named by the manual, printed with the command as run here, never in the library", async () => {
   const manual = readFileSync(new URL('../MANUAL.md', import.meta.url), 'utf8');
   const core = coreSkills();
-  assert.deepEqual(core.map((s) => s.uid), ['lopesfilm/edit', 'lopesfilm/media', 'lopesfilm/canvas', 'lopesfilm/cutting', 'lopesfilm/design', 'lopesfilm/motion', 'lopesfilm/gsap', 'lopesfilm/remotion', 'lopesfilm/shorts', 'lopesfilm/ads', 'lopesfilm/explainer', 'lopesfilm/grading', 'lopesfilm/sound', 'lopesfilm/listen', 'lopesfilm/freesound', 'lopesfilm/dataviz', 'lopesfilm/from-video', 'lopesfilm/recreate', 'lopesfilm/breakdown', 'lopesfilm/economy', 'lopesfilm/economy-input', 'lopesfilm/economy-output', 'lopesfilm/economy-prompt', 'lopesfilm/caveman', 'lopesfilm/craft', 'lopesfilm/smooth'], 'in the order agents are given them');
+  assert.deepEqual(core.map((s) => s.uid), ['lopesfilm/edit', 'lopesfilm/media', 'lopesfilm/canvas', 'lopesfilm/cutting', 'lopesfilm/design', 'lopesfilm/motion', 'lopesfilm/gsap', 'lopesfilm/remotion', 'lopesfilm/shorts', 'lopesfilm/ads', 'lopesfilm/explainer', 'lopesfilm/grading', 'lopesfilm/sound', 'lopesfilm/listen', 'lopesfilm/freesound', 'lopesfilm/dataviz', 'lopesfilm/from-video', 'lopesfilm/recreate', 'lopesfilm/breakdown', 'lopesfilm/economy', 'lopesfilm/economy-input', 'lopesfilm/economy-output', 'lopesfilm/economy-prompt', 'lopesfilm/caveman', 'lopesfilm/craft', 'lopesfilm/smooth', 'lopesfilm/qc', 'lopesfilm/brand-kit'], 'in the order agents are given them');
   for (const s of core) {
     assert.ok(s.shown?.title['zh-CN'] && s.shown.summary.en, `${s.name} has a title and a summary for people`);
     assert.ok(manual.includes(`\`${s.name}\``), `the manual names ${s.name}`);
@@ -505,6 +505,8 @@ test('a skill\'s category: its lopesfilm.json\'s, else its front matter\'s, else
   assert.equal(readSkill(join(dir, 'd'), 'mine')?.category, 'edit');
   assert.equal(readSkill(join(dir, 'e'), 'mine')?.category, 'function', 'an unknown one is read from its words, then function');
   assert.equal(inferCategory('brand-kit', 'Your brand colors and fonts.', undefined), 'customize');
+  assert.equal(inferCategory('animate', 'Build an animation from scratch: easing, duration.', undefined), 'motion');
+  assert.equal(inferCategory('mixer', 'Balance the music under the voice.', undefined), 'sound');
 });
 
 test('skills applied in every session: a few by default, the person\'s switch wins, none that are off', () => {

@@ -19,6 +19,8 @@ export type TimelineMessage =
   | { type: 'select'; keys: readonly string[] }
   /* whether the agent works in this project now (the timeline window has no app behind it to ask) */
   | { type: 'working'; on: boolean }
+  /* what the agent is doing while not editing (the chat's lopesfilm:agent-activity), for the cursors there */
+  | { type: 'activity'; detail: { phase: 'think' | 'act' | 'done'; act?: string; detail?: string } }
   /* where the preview placed each clip, and the film's length (the timeline window draws no preview of its own) */
   | { type: 'info'; info: FilmInfo };
 

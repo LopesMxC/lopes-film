@@ -442,8 +442,9 @@ export function ExportCenter(props: ExportCenterProps) {
 
   /* ── the exports this screen asks for ── */
   const baseRequests = React.useMemo((): ExportRequest[] => {
-    /* subtitles drawn into the picture: only a film that has some */
-    const burn = (on: boolean) => (captions > 0 && on && !captionTracks ? { burnSubtitles: true } : {});
+    /* the picture as the editor shows it: caption tracks are drawn as part of the film, and the transcripts' lines
+       alone (no caption track, as after the person deleted it) are never drawn in: the editor does not show them */
+    const burn = (_on: boolean) => ({});
     switch (dest) {
       case 'video': {
         const v = s.video;
@@ -788,7 +789,7 @@ export function ExportCenter(props: ExportCenterProps) {
                       </Field>
                       {captions > 0 && (
                         <Field label={t('exportCenter.subtitles')}>
-                          {captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : <Toggle checked={s.video.burn} onChange={(burn) => patch('video', { burn })} label={t('exportCenter.burnIn')} />}
+                          {captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : null}
                           <div className="mt-2">
                             <Segmented
                               value={s.video.sidecar}
@@ -965,7 +966,7 @@ export function ExportCenter(props: ExportCenterProps) {
                     <Chips value={s.gif.fps} options={GIF_FPS.map((f) => ({ value: f, label: `${f}` }))} onChange={(fps) => patch('gif', { fps })} />
                   </Field>
                   {captions > 0 && (
-                    captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : <Toggle checked={s.gif.burn} onChange={(burn) => patch('gif', { burn })} label={t('exportCenter.burnIn')} />
+                    captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : null
                   )}
                   <Hint>{t('exportCenter.gifHint')}</Hint>
                 </>
@@ -1085,7 +1086,7 @@ export function ExportCenter(props: ExportCenterProps) {
                     value={moments}
                     onChange={pickMoments}
                     max={imageDocument ? MOMENTS_MAX.slides : MOMENTS_MAX.frames}
-                    note={captions > 0 && s.images.burn && !captionTracks ? t('exportCenter.moments.noSubtitles') : undefined}
+                   
                   />
                   <div className="flex min-w-0 flex-col gap-5">
                     <Field label={t('exportCenter.imageOutput')}>
@@ -1127,7 +1128,7 @@ export function ExportCenter(props: ExportCenterProps) {
                       />
                     </Field>
                     {captions > 0 && (
-                      captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : <Toggle checked={s.images.burn} onChange={(burn) => patch('images', { burn })} label={t('exportCenter.burnIn')} />
+                      captionTracks ? <Hint>{t('exportCenter.captionTracksDrawn')}</Hint> : null
                     )}
                   </div>
                 </div>

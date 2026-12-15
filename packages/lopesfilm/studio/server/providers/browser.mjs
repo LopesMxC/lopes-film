@@ -52,8 +52,8 @@ export function realUrl(href) {
 }
 
 const ENGINES = {
-  bing: { url: (/** @type {string} */ q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}`, item: 'li.b_algo', title: 'h2 a', excerpt: '.b_caption p, .b_lineclamp2, .b_lineclamp3, p' },
-  duckduckgo: { url: (/** @type {string} */ q) => `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, item: '.result', title: '.result__a', excerpt: '.result__snippet' },
+  bing: { home: 'https://www.bing.com/', input: '#sb_form_q, textarea[name=q], input[name=q]', url: (/** @type {string} */ q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}`, item: 'li.b_algo', title: 'h2 a', excerpt: '.b_caption p, .b_lineclamp2, .b_lineclamp3, p' },
+  duckduckgo: { home: 'https://html.duckduckgo.com/html/', input: 'input[name=q]', url: (/** @type {string} */ q) => `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, item: '.result', title: '.result__a', excerpt: '.result__snippet' },
 };
 
 /** The results on the page as drawn: title, address and excerpt of each. @param {import('playwright-core').Page} page @param {typeof ENGINES.bing} engine */
@@ -93,7 +93,8 @@ export default {
           let hits = /** @type {ReturnType<typeof hitOf>[]} */ ([]);
           for (const name of order) {
             const e = ENGINES[name];
-            const raw = await win({ url: e.url(query.slice(0, 400)), item: e.item, title: e.title, excerpt: e.excerpt, query, showMs: SHOW_MS }, ctx.signal);
+            /* the engine's first page and its field: the pointer types the query there, as the person would */
+            const raw = await win({ url: e.url(query.slice(0, 400)), home: e.home, input: e.input, item: e.item, title: e.title, excerpt: e.excerpt, query, showMs: SHOW_MS }, ctx.signal);
             hits = raw.map((h) => ({ ...h, url: realUrl(h.url) })).filter((h) => /^https?:\/\//.test(h.url) && String(h.title).trim()).slice(0, HITS).map(hitOf);
             if (hits.length) break;
           }

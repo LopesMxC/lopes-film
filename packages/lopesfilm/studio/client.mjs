@@ -49,6 +49,22 @@ export async function running() {
 }
 
 /**
+ * Run by the desktop app (LOPESFILM_STUDIO_PORT names its Studio): the app's Studio, waited for while it starts or
+ * starts again (APP_WAIT), so a second Studio of our own is not started beside it. null when it does not come.
+ * @returns {Promise<Running | null>}
+ */
+async function appStudioBack() {
+  if (!process.env.LOPESFILM_STUDIO_PORT) return null;
+  for (const end = Date.now() + APP_WAIT.ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) {
+    const up = await running();
+    if (up) return up;
+  }
+  return null;
+}
+/** How long the app's Studio is waited for (tests shorten it). */
+export const APP_WAIT = { ms: 20_000 };
+
+/**
  * The Studio its supervisor is starting again after it ended (main.mjs): run.json names a supervisor still alive. It is
  * waited for (a few seconds), so a second Studio is not started beside it; null when there is none, or it is not back.
  * @returns {Promise<Running | null>}
@@ -152,7 +168,7 @@ async function replace(/** @type {Running} */ old) {
  * @param {(line: string) => void} [say] @param {{ fresh?: boolean }} [options] @returns {Promise<Running & { pages?: number }>}
  */
 export async function ensureStudio(say = () => {}, { fresh = false } = {}) {
-  const found = (await running()) ?? (await restarting());
+  const found = (await running()) ?? (await restarting()) ?? (await appStudioBack());
   if (found && !fresh && !olderThanThis(found.version)) return found;
   let pages = 0;
   if (found) {

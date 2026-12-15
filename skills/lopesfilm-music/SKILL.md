@@ -1,7 +1,7 @@
 ---
 name: lopesfilm-music
 description: Find a song on the web, download it and put it in the film. Use when the person asks for a track, a song or background music they name or describe, or says "search music" / "put this music in the video".
-category: function
+category: sound
 ---
 
 # Music from the web, into the film

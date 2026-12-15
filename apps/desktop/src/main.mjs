@@ -47,6 +47,7 @@ import { noteStop, restartDelay } from './studio-restart.mjs';
 import * as mediaAccess from './media-access.mjs';
 import { createTrace } from './claude-trace.mjs';
 import { createActivityMonitor } from './activity-monitor.mjs';
+import { setSearchHost } from './search-window.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const mac = process.platform === 'darwin';
@@ -794,6 +795,8 @@ async function start() {
   const fallback = { x: display.x + Math.round((display.width - width) / 2), y: display.y + Math.round((display.height - height) / 2), width, height };
   const bounds = placeOnDisplays(state.bounds, screen.getAllDisplays(), fallback);
 
+  /* the agent's web search shows as a panel in this window (search-window.mjs) */
+  setSearchHost(() => win);
   win = new BaseWindow({
     ...bounds,
     minWidth: WINDOW_MIN.width,

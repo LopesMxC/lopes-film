@@ -11,6 +11,7 @@ A short is judged in the first second and finished in under a minute. Plan it in
 ## Shape
 - **Hook (0–2 s)**: the most surprising, specific or useful line or image of the whole piece, first. No logo, no intro, no "hi, today I'll…". If the strongest moment is at 0:40, it moves to 0:00.
 - **Body**: one idea, three to five beats. Each beat changes something on screen (cut, punch-in, caption, b-roll) every 1.5–3 s.
+- **Punch-in**: on a talking head, zoom in 110–120% on the line that matters (the hook, a number, the punchline), centred on the face, in 0 frames (a jump) or 6 frames eased; back out at the next sentence. Not on every line: one in three at most, or it stops meaning anything. Find the lines with the transcript, or `get video-watch --question "which lines land hardest, with times"`.
 - **Payoff**: say it plainly in the last 3–5 s. End on a held frame or a line that loops back to the first (the last frame can equal the first).
 - **Length**: 15–35 s for a single idea, up to 60 s for a story or a tutorial. Cut until it hurts, then keep it.
 

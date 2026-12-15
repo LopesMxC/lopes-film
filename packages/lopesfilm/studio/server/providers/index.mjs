@@ -67,7 +67,7 @@ const BUILT_IN = [elevenlabs, inworld, cartesia, openai, google, fal, openrouter
 const OWN = [...BUILT_IN];
 
 /** The kinds of media the person chooses a provider and model for (Settings → Services). */
-const USE_VERBS = /** @type {Verb[]} */ (['tts', 'music', 'sfx', 'asr', 'cutout', 'image', 'image-search', 'video-search', 'web-music', 'video', 'translate', 'web-search']);
+const USE_VERBS = /** @type {Verb[]} */ (['tts', 'music', 'sfx', 'asr', 'cutout', 'image', 'image-search', 'video-search', 'web-music', 'video', 'translate', 'web-search', 'video-watch']);
 
 export const listProviders = () => OWN;
 

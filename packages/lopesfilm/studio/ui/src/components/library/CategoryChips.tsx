@@ -1,11 +1,11 @@
 /**
- * The Skills filter by what a skill is for: All, made for editing, for optimizing, for a function, for customizing.
+ * The Skills filter by what a skill is for: All, editing, motion, sound, design and brand, economy, tools.
  * A skill's category is its lopesfilm.json's (src/skills.mjs), else read from its words.
  */
 import { useT } from '@/i18n';
 
-export type SkillCategory = 'edit' | 'optimize' | 'function' | 'customize';
-const CATEGORIES: SkillCategory[] = ['edit', 'optimize', 'function', 'customize'];
+export type SkillCategory = 'edit' | 'motion' | 'sound' | 'customize' | 'optimize' | 'function';
+const CATEGORIES: SkillCategory[] = ['edit', 'motion', 'sound', 'customize', 'optimize', 'function'];
 
 export function CategoryChips({ value, onChange }: { value: SkillCategory | ''; onChange: (next: SkillCategory | '') => void }) {
   const t = useT();

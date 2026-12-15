@@ -58,8 +58,7 @@ test('a transition asked for by its name comes first, then the others like it', 
 });
 
 test('asked in another language, found by its tags and names there', () => {
-  assert.equal(findInLibrary('sound', '雨声')[0].item.id, 'sounds/rain.m4a');
-  assert.ok(findInLibrary('sound', '打字音效').every((f) => f.tags.includes('typing')));
+  assert.ok(findInLibrary('sound', '嗖').slice(0, 3).every((f) => f.tags.includes('whoosh')));
   assert.ok(findInLibrary('filter', '暖色 复古').slice(0, 3).every((f) => f.tags.includes('warm-tone') || f.tags.includes('retro')));
   assert.equal(languageOf('雨声'), 'zh-CN');
   assert.equal(languageOf('ピアノ'), 'ja');
@@ -68,7 +67,7 @@ test('asked in another language, found by its tags and names there', () => {
 });
 
 test('every kind without one', () => {
-  const all = findInLibrary(null, 'flash', { limit: 12 });
+  const all = findInLibrary(null, 'impact', { limit: 12 });
   assert.ok(all.some((f) => f.item.cat === 'sound') && all.some((f) => f.item.cat === 'transition'), 'every kind without one');
 });
 
@@ -91,7 +90,7 @@ test('with Lopes.Film\'s service, what is meant is found with no word in common,
   assert.equal(vague.worded, false);
   assert.equal(vague.found.length, 3);
   assert.equal((await searchLibrary('transition', 'light leak')).found[0].item.id, 'transitions/light-leak');
-  assert.equal((await searchLibrary('sound', '雨声')).found[0].item.id, 'sounds/rain.m4a');
+  assert.ok((await searchLibrary('sound', 'whoosh')).found[0].tags.includes('whoosh'));
   const long = (await searchLibrary('music', 'calm piano', { duration: 50, limit: 5 })).found;
   assert.ok(long.every(({ item }) => /** @type {number} */ (item.durationMs) >= 50000 || item.loop), 'music at least as long as asked, or a loop');
 });
@@ -133,13 +132,13 @@ test('--take copies a thing into the project and says what to write in film.html
     assert.equal(page.code, 0);
     assert.ok(existsSync(join(root, 'saved/lopesfilm/transitions-light-leak')));
     assert.match(page.lines.join('\n'), /its middle on the cut[\s\S]*<iframe src="saved\/lopesfilm\/transitions-light-leak\/light-leak\.html"[^>]*><\/iframe>/);
-    const sound = await libraryGet('sfx-search', { take: 'sounds/whoosh.m4a' });
-    assert.ok(existsSync(join(root, 'assets/whoosh.m4a')));
-    assert.match(sound.lines.join('\n'), /<audio src="assets\/whoosh\.m4a"><\/audio>/);
+    const sound = await libraryGet('sfx-search', { take: 'sounds/lopes-whoosh-mini-jet.mp3' });
+    assert.ok(existsSync(join(root, 'assets/lopes-whoosh-mini-jet.mp3')));
+    assert.match(sound.lines.join('\n'), /<audio src="assets\/lopes-whoosh-mini-jet\.mp3"><\/audio>/);
     /* once the film has it, a search says so */
-    writeFileSync(join(root, 'film.html'), '<!doctype html><html><body><section><audio src="assets/whoosh.m4a"></audio></section></body></html>');
+    writeFileSync(join(root, 'film.html'), '<!doctype html><html><body><section><audio src="assets/lopes-whoosh-mini-jet.mp3"></audio></section></body></html>');
     const again = (await libraryGet('sfx-search', { prompt: 'whoosh' })).lines.join('\n');
-    assert.match(again, /^ {4}lopesfilm\/sounds\/whoosh\.m4a\n(?: {4}.*\n)*? {4}in this film already$/m);
+    assert.match(again, /^ {4}lopesfilm\/sounds\/lopes-whoosh-mini-jet\.mp3\n(?: {4}.*\n)*? {4}in this film already$/m);
     const motion = await libraryGet('effect', { take: 'lopesfilm/motions/in-fade' });
     assert.match(motion.lines.join('\n'), /@keyframes motion-in-fade \{ from \{ opacity: 0 \} \}[\s\S]*animation: motion-in-fade 0\.5s ease-out backwards/);
     const look = await libraryGet('filter', { take: 'lopesfilm/filters/warm-film' });
@@ -147,7 +146,7 @@ test('--take copies a thing into the project and says what to write in film.html
     assert.equal((await libraryGet('transition', { take: 'lopesfilm/nope' })).code, 2);
     assert.equal((await libraryGet('music-search', { take: 'lopesfilm/transitions/light-leak' })).code, 2, 'a thing of its own kind');
     process.chdir(tmpdir());
-    assert.equal((await libraryGet('sfx-search', { take: 'sounds/whoosh.m4a' })).code, 2, 'not in a project');
+    assert.equal((await libraryGet('sfx-search', { take: 'sounds/lopes-whoosh-mini-jet.mp3' })).code, 2, 'not in a project');
   } finally {
     process.chdir(before);
   }

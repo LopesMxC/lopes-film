@@ -1,0 +1,19 @@
+{
+  "order": 22,
+  "category": "edit",
+  "icon": "film",
+  "title": {
+    "en": "Check before delivery",
+    "zh-CN": "交付前检查",
+    "ja": "納品前チェック",
+    "ko": "납품 전 확인",
+    "es": "Revisar antes de entregar"
+  },
+  "summary": {
+    "en": "Watch the exported file, look at its frames and hear its sound before handing it over.",
+    "zh-CN": "交付前看导出的文件本身：画面、关键帧和声音。",
+    "ja": "書き出したファイルそのものを、映像・静止画・音で確認してから渡します。",
+    "ko": "넘기기 전에 내보낸 파일 자체를 화면, 정지 화면, 소리로 확인합니다.",
+    "es": "Ver el archivo exportado, sus fotogramas y su sonido antes de entregarlo."
+  }
+}

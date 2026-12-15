@@ -263,6 +263,15 @@ export function acpUpdateToEvent(
   }
 }
 
+/**
+ * Tells the agents' cursors over the film what the agent is doing now, while it is not editing (the Studio editor in
+ * this same page listens: AgentCursor, `lopesfilm:agent-activity`), so they work on screen as it thinks and reads.
+ */
+function tellCursors(detail: { phase: 'think' | 'act' | 'done'; act?: string; detail?: string }) {
+  if (typeof window === 'undefined' || typeof CustomEvent === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('lopesfilm:agent-activity', { detail }));
+}
+
 /** This turn's transcript as an external store. */
 export interface LocalTranscriptStore {
   get(): TranscriptItem[];
@@ -314,6 +323,8 @@ export class LocalAgentTurn {
 
   /** When its last update arrived (see drain). */
   lastEventAt = Date.now();
+  /** When the cursors were last told it thinks (tellCursors). */
+  toldThinking = 0;
 
   /** The model that answered, when its session names none (GitHub Copilot's, from its record): for the footer. */
   model: string | null = null;
@@ -328,7 +339,11 @@ export class LocalAgentTurn {
       if (this.lastWasText) this.part += 1;
       this.lastWasText = false;
     }
-    if (kind === 'agent_thought_chunk') { this.think(update); return; }
+    if (kind === 'agent_thought_chunk') {
+      /* once in a while, not per chunk: the cursors only need to know it is thinking */
+      if (Date.now() - this.toldThinking > 1500) { this.toldThinking = Date.now(); tellCursors({ phase: 'think' }); }
+      this.think(update); return;
+    }
     if (kind === 'plan') { this.plan(update); return; }
     if (kind === 'notice') { this.agentNotice(update); return; }
     const callId = (update as { toolCallId?: unknown }).toolCallId;
@@ -360,6 +375,8 @@ export class LocalAgentTurn {
         { locations: u.locations, content: u.content },
       )?.detail;
     }
+    if (kind === 'tool_call' && event?.type === 'agent-act') tellCursors({ phase: 'act', act: event.act, ...(this.pendingDetail ? { detail: this.pendingDetail } : {}) });
+    if (kind === 'tool_call_update' && event?.type === 'agent-act-done') tellCursors({ phase: 'done' });
     if (kind === 'tool_call_update') this.refineAct(update);
     if (!event) { if (closed || kind === 'tool_call_update') this.emit(); return; }
     if (event.type === 'agent-text') {

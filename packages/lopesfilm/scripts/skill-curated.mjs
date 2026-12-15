@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Write studio/server/skill-curated.json: reviewed skills of public GitHub repositories (Apache-2.0 / MIT per each repo's licence; the Remotion repository states none, so those are only pointed to, never bundled), pinned at a commit with a manifest of their files (path, size, sha256) so Discover shows them and checks every
- * file it downloads. Reads the local clones only:  node scripts/skill-curated.mjs <dir with anthropics_skills, greensock_gsap-skills, vercel-labs_agent-skills> */
+ * file it downloads. Reads the local clones only:  node scripts/skill-curated.mjs <dir with anthropics_skills, greensock_gsap-skills, vercel-labs_agent-skills, emilkowalski_skills, heygen-com_hyperframes> */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,8 @@ const PICK = [
   ['greensock/gsap-skills', 'greensock_gsap-skills', ['gsap-core', 'gsap-timeline', 'gsap-plugins', 'gsap-utils', 'gsap-performance', 'gsap-scrolltrigger', 'gsap-react', 'gsap-frameworks']],
   ['anthropics/skills', 'anthropics_skills', ['frontend-design', 'canvas-design', 'algorithmic-art', 'theme-factory', 'brand-guidelines', 'slack-gif-creator', 'skill-creator']],
   ['vercel-labs/agent-skills', 'vercel-labs_agent-skills', ['web-design-guidelines']],
+  ['emilkowalski/skills', 'emilkowalski_skills', ['animate', 'choreograph', 'review-animations', 'improve-animations', 'find-animation-opportunities', 'remove-animations', 'animation-vocabulary', 'animation-performance', 'gestures', 'emil-design-eng', 'apple-design']],
+  ['heygen-com/hyperframes', 'heygen-com_hyperframes', ['hyperframes', 'hyperframes-cli', 'hyperframes-registry', 'media-use', 'reverse-any-video', 'style-sampling', 'slideshow', 'remotion-to-hyperframes']],
   ['remotion-dev/skills', 'remotion_skills', ['remotion-best-practices', 'remotion-captions', 'remotion-create', 'remotion-docs', 'remotion-interactivity', 'remotion-license', 'remotion-maps', 'remotion-markup', 'remotion-multimedia', 'remotion-render', 'remotion-saas', 'remotion-studio', 'remotion-upgrade']],
 ];
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });

@@ -268,3 +268,24 @@ test('a clip Gemini cannot take says so and its upload is deleted', async () => 
   assert.equal(deleted, 1);
   assert.ok(!seen.some((c) => c.url.pathname === '/v1beta/interactions' && JSON.parse(c.body).input?.[0]?.uri?.endsWith('clip-2')));
 });
+
+test('watching a video: its light copy uploaded, asked with the question, answered with times, the upload deleted', async () => {
+  reply = (call) => {
+    if (call.url.pathname === '/upload/v1beta/files') return [200, {}, { 'x-goog-upload-url': `${base}/upload/session-w` }];
+    if (call.url.pathname === '/upload/session-w') {
+      assert.equal(call.headers['content-type'], 'video/mp4');
+      return [200, { file: { name: 'files/watch-1', uri: `${base}/v1beta/files/watch-1`, mimeType: 'video/mp4' } }];
+    }
+    if (call.method === 'GET' && call.url.pathname === '/v1beta/files/watch-1') return [200, { state: 'ACTIVE' }];
+    if (call.url.pathname === '/v1beta/models/gemini-3.8-flash:generateContent') return [200, { candidates: [{ content: { parts: [{ text: 'A legenda aparece duas vezes em [00:12-00:18].' }] } }] }];
+    if (call.method === 'DELETE' && call.url.pathname === '/v1beta/files/watch-1') return [200, {}];
+    return [404, {}];
+  };
+  const result = await google.run('video-watch', { src: 'exports/film.mp4', question: 'Algo errado?' }, ctx({ 'exports/film.mp4': new Uint8Array(Buffer.from('mp4 bytes')) }));
+  const asked = JSON.parse(seen.findLast((c) => c.url.pathname.endsWith(':generateContent')).body);
+  assert.deepEqual(asked.contents[0].parts[0], { file_data: { mime_type: 'video/mp4', file_uri: `${base}/v1beta/files/watch-1` } });
+  assert.equal(asked.contents[0].parts[1].text, 'Algo errado?');
+  assert.match(asked.systemInstruction.parts[0].text, /\[mm:ss\]/);
+  assert.equal(result.receipt.answer, 'A legenda aparece duas vezes em [00:12-00:18].');
+  assert.ok(seen.some((c) => c.method === 'DELETE' && c.url.pathname === '/v1beta/files/watch-1'));
+});

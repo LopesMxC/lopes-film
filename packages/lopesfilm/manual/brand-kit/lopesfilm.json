@@ -1,0 +1,19 @@
+{
+  "order": 23,
+  "category": "customize",
+  "icon": "pen",
+  "title": {
+    "en": "Brand kits",
+    "zh-CN": "品牌套件",
+    "ja": "ブランドキット",
+    "ko": "브랜드 키트",
+    "es": "Kits de marca"
+  },
+  "summary": {
+    "en": "Each client's colours, fonts, logo and caption style, kept once and used in every film for them.",
+    "zh-CN": "每个客户的颜色、字体、标志和字幕样式，保存一次，每部片子都用。",
+    "ja": "クライアントごとの色・フォント・ロゴ・字幕スタイルを一度保存し、毎回使います。",
+    "ko": "고객별 색상, 글꼴, 로고, 자막 스타일을 한 번 저장해 모든 영상에 씁니다.",
+    "es": "Colores, fuentes, logo y estilo de subtítulos de cada cliente, guardados una vez y usados siempre."
+  }
+}

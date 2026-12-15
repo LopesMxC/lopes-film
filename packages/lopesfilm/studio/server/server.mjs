@@ -1634,6 +1634,12 @@ function openFile(/** @type {string} */ file) {
 
 /** The person's browser, at `url`. */
 function systemBrowser(/** @type {string} */ url) {
+  /* run for the desktop app's agents (LOPESFILM_NO_BROWSER): Studio's own pages never open as a browser tab, the app
+     shows them; an address elsewhere (a service's sign-in page) still opens */
+  if (process.env.LOPESFILM_NO_BROWSER && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url)) {
+    console.log(`kept from the browser: ${url.replace(/key=[^&]+/, 'key=…')}`);
+    return;
+  }
   const [cmd, ...args] = opener(url);
   try { spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => {}).unref(); } catch { /* no browser to open */ }
 }
