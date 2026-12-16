@@ -8,6 +8,18 @@ const TRASH = typeof navigator !== 'undefined' && /^win/i.test(navigator.platfor
   : typeof navigator !== 'undefined' && /^mac/i.test(navigator.platform) ? 'ゴミ箱' : 'ゴミ箱';
 
 export const ja: Words = {
+  studioChrome: {
+    program: "プログラム",
+    live: "ライブ",
+    source: "ソース",
+    before: "ビフォー",
+    noSource: "動画クリップを選ぶか、再生ヘッドを重ねると、ここに元素材が出ます。",
+    agentWorking: "エージェント編集中",
+    agentDone: "編集完了",
+    frame: "フレーム",
+    fps: "fps",
+    cpu: "CPU · {n} コア",
+  },
   nav: {
     projects: 'プロジェクト',
     desktop: 'デスクトップ版',

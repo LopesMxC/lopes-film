@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  Comment card: "replying to a comment" over the first seconds of a short. A generic card, no platform's logo or
+  wording: an avatar with the person's initial, a name, how long ago, the comment, a heart. It springs in, holds, and
+  lifts away before the clip ends. A pure function of t. Transparent page: put it on the top track.
+
+  Settings, on <body> (an address's ?name=value wins):
+    data-user   the commenter's name (follower)        data-ago   how long ago (2h)
+    data-text   the comment                             data-reply the small line under it (Reply)
+    data-x/-y   where the card's top centre sits, 0..1 of the frame (.5, .1)
+    data-scale  its size against a 1080 px tall frame (1)
+  Look: --bg, --fg, --muted, --heart as CSS variables on :root. Its length is the clip's: it leaves in its last .35 s.
+  Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg: rgba(22, 22, 26, .92); --fg: #f2f2f4; --muted: #9a9aa5; --heart: #f2f2f4; --font: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: var(--font); }
+  #card { position: absolute; transform-origin: 50% 0; display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px 14px 16px;
+    min-width: 360px; max-width: 620px; border-radius: 18px; background: var(--bg); color: var(--fg);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 18px 50px rgba(0,0,0,.45); backdrop-filter: blur(10px); }
+  #avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px;
+    background: linear-gradient(135deg, #5b6170, #2c3038); color: #e9e9ee; }
+  #main { flex: 1; min-width: 0; }
+  #head { font-size: 14px; font-weight: 600; } #ago { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  #text { font-size: 19px; font-weight: 600; line-height: 1.3; margin-top: 2px; }
+  #reply { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  svg { flex: none; width: 22px; height: 22px; margin-top: 10px; }
+</style>
+</head>
+<body data-user="follower" data-ago="2h" data-text="Your edits look like every other edit." data-reply="Reply">
+<div id="card">
+  <div id="avatar"></div>
+  <div id="main"><div id="head"><span id="user"></span><span id="ago"></span></div><div id="text"></div><div id="reply"></div></div>
+  <svg viewBox="0 0 24 24" fill="none" stroke="var(--heart)" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 4 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.3 0 5.7 3.1 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>
+</div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset;
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const user = opt('user', 'follower');
+  document.getElementById('user').textContent = user;
+  document.getElementById('avatar').textContent = (user.trim()[0] || '?').toUpperCase();
+  document.getElementById('ago').textContent = opt('ago', '');
+  document.getElementById('text').textContent = opt('text', '');
+  document.getElementById('reply').textContent = opt('reply', 'Reply');
+  const card = document.getElementById('card');
+  const X = num('x', 0.5), Y = num('y', 0.1), SCALE = num('scale', 1);
+  /* a spring that settles in about .5 s, a little past and back */
+  const spring = (u) => (u >= 1 ? 1 : 1 - Math.exp(-6 * u) * Math.cos(9 * u));
+  const length = () => { const l = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clip-length')); return Number.isFinite(l) && l > 0 ? l : film.duration; };
+  function frame(t) {
+    const k = innerHeight / 1080 * SCALE;
+    const inn = spring(Math.min(1, t / 0.55)), out = Math.max(0, Math.min(1, (t - (length() - 0.35)) / 0.35));
+    const ease = out * out * (3 - 2 * out);
+    card.style.left = `${X * innerWidth}px`; card.style.top = `${Y * innerHeight}px`;
+    card.style.transform = `translate(-50%, ${(1 - inn) * 24 - ease * 40}px) scale(${k * (0.86 + 0.14 * inn)})`;
+    card.style.opacity = String(Math.min(1, t / 0.18) * (1 - ease));
+  }
+  const film = (window.film = { duration: 2.5, ready: document.fonts ? document.fonts.ready : undefined, frame });
+  frame(0);
+})();
+</script>
+</body>
+</html>

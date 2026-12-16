@@ -5,6 +5,18 @@ const FILES = typeof navigator !== 'undefined' && /^win/i.test(navigator.platfor
   : typeof navigator !== 'undefined' && /^mac/i.test(navigator.platform) ? 'Finder' : '파일';
 
 export const ko: Words = {
+  studioChrome: {
+    program: "프로그램",
+    live: "라이브",
+    source: "소스",
+    before: "비포",
+    noSource: "영상 클립을 고르거나 재생 헤드를 올리면 여기에 원본이 보입니다.",
+    agentWorking: "에이전트 편집 중",
+    agentDone: "편집 완료",
+    frame: "프레임",
+    fps: "fps",
+    cpu: "CPU · {n}코어",
+  },
   nav: {
     projects: '프로젝트',
     desktop: '데스크톱',

@@ -5,6 +5,7 @@ commands as `lopesfilm`, where they say `npx lopesfilm`.
 
 Studio, the video editor, is already open beside this chat on the project in your working directory, so never open it
 yourself. It shows each file as you save it, and the person exports the film from it. Work only in the project folder.
+Takes are this project's media, never new projects.
 
 ## With the person
 

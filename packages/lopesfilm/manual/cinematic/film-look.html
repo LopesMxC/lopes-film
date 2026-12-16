@@ -1,0 +1,73 @@
+<!doctype html>
+<!--
+  Film look: what a film camera and a cinema screen add on top of the picture. A transparent page for the top track,
+  the whole length of the scene; a pure function of t.
+    data-aspect  the bars' shape: 2.39 (scope, default), 2 (univisium), 1.85, or 0 for no bars
+    data-grain   grain strength 0..1 (.35), re-drawn 24 times a second, as film is
+    data-vignette  0..1 (.45), the corners pressed down
+    data-leak    0..1 (0): a warm light leak drifting in from one edge
+    data-bars-in second the bars slide in over (0 = there from the start)
+  Look: --bar (#000), --leak (#ff8a3d). Colour itself (teal and orange, halation, contrast) is the grading's: see the
+  cinematic skill. Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bar: #000; --leak: #ff8a3d; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body data-aspect="2.39" data-grain=".35" data-vignette=".45" data-leak="0">
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset, css = getComputedStyle(document.documentElement);
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const ASPECT = num('aspect', 2.39), GRAIN = num('grain', 0.35), VIG = num('vignette', 0.45), LEAK = num('leak', 0), BARS_IN = num('barsIn', 0);
+  const BAR = css.getPropertyValue('--bar').trim() || '#000', LEAKC = css.getPropertyValue('--leak').trim() || '#ff8a3d';
+  const canvas = document.getElementById('c'), g = canvas.getContext('2d');
+  /* grain: a few noise tiles made once, picked by frame number, so the same t gives the same grain */
+  const TILE = 256, tiles = [];
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let k = 0; k < 8; k++) {
+    const c = document.createElement('canvas'); c.width = c.height = TILE;
+    const x = c.getContext('2d'), img = x.createImageData(TILE, TILE);
+    for (let i = 0; i < img.data.length; i += 4) { const v = 128 + (rnd() + rnd() + rnd() - 1.5) * 120; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    x.putImageData(img, 0, 0); tiles.push(c);
+  }
+  function frame(t) {
+    const W = (canvas.width = Math.round(innerWidth * devicePixelRatio)), H = (canvas.height = Math.round(innerHeight * devicePixelRatio));
+    g.clearRect(0, 0, W, H);
+    if (GRAIN > 0) {
+      const f = Math.floor(t * 24), tile = tiles[f % tiles.length];
+      g.globalCompositeOperation = 'overlay'; g.globalAlpha = GRAIN * 0.55;
+      g.save(); g.translate(-((f * 97) % TILE), -((f * 61) % TILE));
+      g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, W + TILE, H + TILE); g.restore();
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    if (VIG > 0) {
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) / 2);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${VIG})`);
+      g.fillStyle = v; g.fillRect(0, 0, W, H);
+    }
+    if (LEAK > 0) {
+      const x = W * (0.1 + 0.25 * Math.sin(t * 0.4)), l = g.createRadialGradient(x, H * 0.2, 0, x, H * 0.2, W * 0.6);
+      l.addColorStop(0, LEAKC); l.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'screen'; g.globalAlpha = LEAK * (0.6 + 0.4 * Math.sin(t * 1.3) ** 2);
+      g.fillStyle = l; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    if (ASPECT > 0 && W / H < ASPECT + 0.01) {
+      const bar = (H - W / ASPECT) / 2, k = BARS_IN > 0 ? Math.min(1, t / BARS_IN) : 1, e = k * k * (3 - 2 * k);
+      g.fillStyle = BAR; g.fillRect(0, 0, W, bar * e); g.fillRect(0, H - bar * e, W, bar * e);
+    }
+  }
+  window.film = { frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

@@ -875,6 +875,19 @@ test('an app\'s Studio (`stays`) is not stopped by `lopesfilm open`, and says wh
   }
 });
 
+test('an app\'s Studio shows `lopesfilm open` in its own window at once, and says so (no address for a browser)', async () => {
+  const shown = [];
+  const kept = await startStudio({ port: 0, stays: true, openBrowser: (url) => shown.push(url) });
+  try {
+    const res = await fetch(`${kept.origin}/api/open`, { method: 'POST', headers: { 'x-studio-key': kept.key, 'content-type': 'application/json' }, body: JSON.stringify({ path: join(scratch, 'InApp'), fallback: 15 }) });
+    const body = await res.json();
+    assert.equal(body.app, true);
+    assert.equal(shown.length, 1, 'the window brought forward at once, not after the fallback');
+  } finally {
+    await kept.close();
+  }
+});
+
 test('Update is not run from a source checkout (git pull updates it), nor without the key', async () => {
   assert.equal((await api('/api/update', { method: 'POST', body: {}, key: null })).status, 401);
   const res = await api('/api/update', { method: 'POST', body: {} });
@@ -1167,4 +1180,12 @@ test('a new project starts in the subtitle look Studio sends with it, written be
   const folder = join(scratch, 'Opened with a look');
   const { project: opened } = await (await api('/api/projects', { method: 'POST', body: { path: folder, subtitleStyle: look } })).json();
   assert.equal(existsSync(join(opened.path, '.film', 'subtitles.json')), false);
+});
+
+test('the status bar\'s CPU meter: each core\'s busy share since the last ask', async () => {
+  const { cpuLoad } = await import('./server.mjs');
+  const core = (user, idle) => ({ model: 'x', speed: 1, times: { user, nice: 0, sys: 0, idle, irq: 0 } });
+  cpuLoad([core(100, 900), core(0, 1000)]);
+  assert.deepEqual(cpuLoad([core(175, 925), core(0, 1100)]), [0.75, 0], 'core 1: 75 of 100 busy; core 2: idle');
+  assert.deepEqual(cpuLoad([core(175, 925), core(0, 1100)]), [0, 0], 'no time passed: nothing to say');
 });

@@ -285,6 +285,12 @@ if (RAW[0] === 'team') {
     if (asked && existsSync(asked) && !statSync(asked).isDirectory()) return { ok: false, usage: true, lines: [`${RUN} open: ${asked} is a file; a project is a folder`] };
     /* a folder inside a project (scenes/, assets/) is the project around it, as look and render take it */
     if (asked && existsSync(asked) && !existsSync(join(asked, 'film.html'))) asked = around(asked) ?? asked;
+    /* the app's agent works in the project its window shows: a take or a folder in it is that project, never a new one */
+    const here = process.env.LOPESFILM_NO_BROWSER && process.env.LOPESFILM_STUDIO_PORT ? around(process.cwd()) : null;
+    if (here && asked) {
+      if (around(asked) !== here) return { ok: false, usage: true, lines: [`${RUN} open: you work in ${here}, which the app already shows; takes and footage are its media (assets/), not new projects. Another film only when the person asks: they open it in the app.`] };
+      asked = here;
+    }
     /* a code project is not a film: the film gets a folder of its own (a folder of media kept in git is fine) */
     const MANIFESTS = ['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'requirements.txt', 'Gemfile', 'pom.xml', 'build.gradle', 'composer.json', 'Package.swift'];
     const code = (dir) => MANIFESTS.some((name) => existsSync(join(dir, name)));
@@ -292,11 +298,14 @@ if (RAW[0] === 'team') {
       return { ok: false, usage: true, lines: [`${RUN} open: ${asked} is a code project, not a film; give the film a folder of its own: \`${RUN} open <name>\` makes <name>/ here`] };
     }
     try {
-      const { project, url, pages } = await openInStudio(asked, { fallback, now, say: (line) => console.error(line) });
+      const { project, url, pages, app } = await openInStudio(asked, { fallback, now, say: (line) => console.error(line) });
       if (project) {
         mkdirSync(join(project.path, '.film'), { recursive: true });
         writeFileSync(join(project.path, '.film', 'opened'), '');
       }
+      const where = project ? `project  ${project.path}` : `project  none yet: the person starts one in Studio, or \`${RUN} open <folder>\` makes one`;
+      /* the app's window shows it: no address, so nothing is opened in a browser */
+      if (app) return { ok: true, lines: [where, 'Studio   shown in the app\'s window: open nothing, no browser'] };
       /* an agent opens it in its own browser whatever else shows Studio: a page open elsewhere is not the agent's */
       return { ok: true, lines: [project ? `project  ${project.path}` : `project  none yet: the person starts one in Studio, or \`${RUN} open <folder>\` makes one`, `Studio   ${url}`,
         /* a page in sight switched to it: nothing more opens, nor should be opened */

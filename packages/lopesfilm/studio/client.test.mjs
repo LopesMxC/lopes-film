@@ -113,6 +113,13 @@ test('`lopesfilm open` never makes the current folder a project unasked, nor a c
     const made = cli(repo, 'launch-video');
     assert.equal(made.status, 0, made.stderr);
     assert.ok(existsSync(join(repo, 'launch-video', 'film.html')), 'the film gets its own folder');
+    /* the app's agent, working in a project: its takes stay its media, never projects of their own */
+    const film = join(repo, 'launch-video');
+    const take = cli(film, 'take-2');
+    assert.equal(take.status, 0, take.stderr);
+    assert.match(take.stdout, /project {2}.*launch-video/);
+    assert.ok(!existsSync(join(film, 'take-2', 'film.html')), 'no project made of a take');
+    assert.match(cli(film, media).stdout + cli(film, media).stderr, /which the app already shows/, 'nor another folder');
     const again = cli(scratch);
     assert.match(again.stdout, new RegExp(`project {2}.*launch-video`), 'alone: the project opened last');
   } finally {

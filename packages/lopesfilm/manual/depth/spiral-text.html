@@ -1,0 +1,108 @@
+<!doctype html>
+<!--
+  Spiral text: a sentence that winds round a person in 3D, the letters on a tilted helix, turning. Real 3D on a canvas:
+  each letter is placed on the helix, tilted along it and seen in perspective, so a letter on the far side is seen from
+  behind (mirrored) and smaller, as on a ribbon. A pure function of t.
+
+  Depth: the person stands between the two halves. Use it twice, the same settings on both copies:
+    data-layer="back"  (a track UNDER the cut-out person)  the letters behind the axis
+    data-layer="front" (a track OVER the cut-out person)   the letters in front of it
+  (?layer=back|front in the page's address does the same; data-layer="both" draws all, for a look without a cut-out).
+
+  Settings, on <body> (an address's ?name=value wins):
+    data-text    the words; wrap a word in *stars* to colour it with --accent
+    data-x/-y    the helix's centre, 0..1 of the frame (default .5, .55): put it on the person's body
+    data-radius  of the helix, share of the frame's height (.2)
+    data-rise    height the helix climbs, share of the frame's height (.42)
+    data-turns   how many times round the words go (1.15)
+    data-tilt    degrees the helix leans towards the viewer (18); data-roll degrees it leans sideways (-12)
+    data-spin    turns per second while it shows (.12); data-in seconds the letters take to arrive (.9)
+    data-size    letter height, share of the frame's height (.075)
+  Look: --color, --accent, --font, --weight as CSS variables on :root.
+  Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --color: #ffffff; --accent: #3e8bff; --font: 'Inter', 'Segoe UI', system-ui, sans-serif; --weight: 800; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body data-layer="both" data-text="*professional* editing software" data-x=".5" data-y=".55">
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), body = document.body, css = getComputedStyle(document.documentElement);
+  const opt = (name, fallback) => q.get(name) ?? body.dataset[name] ?? fallback;
+  const num = (name, fallback) => { const v = parseFloat(opt(name, '')); return Number.isFinite(v) ? v : fallback; };
+  const LAYER = opt('layer', 'both');
+  const X = num('x', 0.5), Y = num('y', 0.55), RADIUS = num('radius', 0.2), RISE = num('rise', 0.42), TURNS = num('turns', 1.15);
+  const TILT = (num('tilt', 18) * Math.PI) / 180, ROLL = (num('roll', -12) * Math.PI) / 180, SPIN = num('spin', 0.12);
+  const IN = Math.max(0.01, num('in', 0.9)), SIZE = num('size', 0.075);
+  const COLOR = css.getPropertyValue('--color').trim() || '#fff', ACCENT = css.getPropertyValue('--accent').trim() || '#3e8bff';
+  const FONT = css.getPropertyValue('--font').trim(), WEIGHT = css.getPropertyValue('--weight').trim() || '800';
+
+  /* the letters, each with its colour: *word* is accented */
+  const letters = [];
+  let accent = false;
+  for (const ch of opt('text', '')) { if (ch === '*') { accent = !accent; continue; } letters.push({ ch, color: accent ? ACCENT : COLOR }); }
+
+  const canvas = document.getElementById('c'), g = canvas.getContext('2d');
+  const sin = Math.sin, cos = Math.cos;
+  /* the helix's own space → the frame's: lean towards the viewer (about x), then sideways (about z) */
+  const turn = ([x, y, z]) => {
+    const y1 = y * cos(TILT) - z * sin(TILT), z1 = y * sin(TILT) + z * cos(TILT);
+    return [x * cos(ROLL) - y1 * sin(ROLL), x * sin(ROLL) + y1 * cos(ROLL), z1];
+  };
+  const easeBack = (u) => { const c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+
+  function frame(t) {
+    const W = (canvas.width = Math.round(innerWidth * devicePixelRatio)), H = (canvas.height = Math.round(innerHeight * devicePixelRatio));
+    g.clearRect(0, 0, W, H);
+    const n = letters.length;
+    if (!n) return;
+    const R = RADIUS * H, rise = RISE * H, size = SIZE * H, F = H * 2.2, cx = X * W, cy = Y * H;
+    g.font = `${WEIGHT} ${size}px ${FONT}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    /* spread the letters by their own widths so the words read evenly round the helix */
+    const widths = letters.map((l) => g.measureText(l.ch).width + size * 0.04), total = widths.reduce((a, b) => a + b, 0);
+    const project = (p) => { const k = F / (F - p[2]); return [cx + p[0] * k, cy + p[1] * k, k]; };
+    let run = 0;
+    const drawn = [];
+    for (let i = 0; i < n; i++) {
+      const along = (run + widths[i] / 2) / total; run += widths[i];
+      const arrive = Math.min(1, Math.max(0, (t - (IN * i) / n) / 0.35));
+      if (arrive <= 0) continue;
+      const a = along * TURNS * 2 * Math.PI + SPIN * t * 2 * Math.PI;
+      const h = (0.5 - along) * rise;
+      const at = turn([R * sin(a), h, R * cos(a)]);
+      if (LAYER === 'front' && at[2] <= 0) continue;
+      if (LAYER === 'back' && at[2] > 0) continue;
+      /* the letter's own axes: along the helix (tangent) and up the axis, both turned like the helix */
+      const dy = -rise / (TURNS * 2 * Math.PI);
+      const tan = turn([R * cos(a), dy, -R * sin(a)]), tl = Math.hypot(...tan);
+      const down = turn([0, 1, 0]);
+      const s = easeBack(arrive);
+      const o = project(at), e1 = project(at.map((v, k) => v + (tan[k] / tl) * size)), e2 = project(at.map((v, k) => v + down[k] * size));
+      drawn.push({ z: at[2], m: [((e1[0] - o[0]) / size) * s, ((e1[1] - o[1]) / size) * s, ((e2[0] - o[0]) / size) * s, ((e2[1] - o[1]) / size) * s, o[0], o[1]], l: letters[i], fade: Math.min(1, arrive * 2) });
+    }
+    /* far letters first; the far side a little darker, as in the light falling on a ribbon */
+    drawn.sort((p, q2) => p.z - q2.z);
+    for (const d of drawn) {
+      g.setTransform(...d.m);
+      g.globalAlpha = d.fade * (d.z > 0 ? 1 : 0.78);
+      g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = size * 0.12;
+      g.fillStyle = d.l.color;
+      g.fillText(d.l.ch, 0, 0);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  }
+
+  window.film = { duration: 4, ready: document.fonts ? document.fonts.ready : undefined, frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

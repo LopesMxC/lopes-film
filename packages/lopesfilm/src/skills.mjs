@@ -469,7 +469,7 @@ export const isAlways = (skill, prefs) => {
 };
 
 /** Lopes.Film's own skills by name, in the order agents are given them: how a film is made, its media, its canvas. */
-export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth', 'qc', 'brand-kit']);
+export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth', 'qc', 'brand-kit', 'depth', 'cinematic', 'stylize']);
 
 /** Lopes.Film's own skills (coreSkillsDir), which every agent has unless turned off, in CORE_SKILLS's order. @returns {Skill[]} */
 export function coreSkills() {

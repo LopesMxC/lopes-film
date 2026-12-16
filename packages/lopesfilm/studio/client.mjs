@@ -256,7 +256,7 @@ export async function openInStudio(folder, { fallback = 15, now = false, say } =
   });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error ?? `Studio answered ${res.status}`);
-  return /** @type {{ project: { id: string, name: string, path: string } | null, url: string, pages: number }} */ (body);
+  return /** @type {{ project: { id: string, name: string, path: string } | null, url: string, pages: number, app?: boolean }} */ (body);
 }
 
 /**

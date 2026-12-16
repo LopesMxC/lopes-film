@@ -21,6 +21,7 @@ import { pipeline } from 'node:stream';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { cpus } from 'node:os';
 import { EditError, editProjectFilm, pageClipLook, readProjectFilm, settleProjectFilm } from './film.mjs';
 import { clearStyle, forgetStyleLine, learnFromEdit, setStyleEnabled, styleState } from './style-memory.mjs';
 import { compoundOuter, readPartFilm, rebaseStrays, writePartFilm } from './parts.mjs';
@@ -274,6 +275,8 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       setImmediate(() => (onQuit ?? (() => { void studio.close(); }))());
       return;
     }
+    /* the status bar's meter: how busy each core was since the last ask */
+    if (parts[0] === 'cpu' && parts.length === 1 && req.method === 'GET') return json(res, 200, { cores: cpuLoad() });
     /* `lopesfilm open [folder]`: open it (no folder: the project opened last, else the Projects window) and show it.
        Every Studio page open already switches to it; when one is in sight (not a tab behind others, a window
        minimized, an agent's hidden browser), nothing more opens: one window is enough. Else in a browser: the
@@ -296,6 +299,11 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       pageCame = () => {};
       const open = [...editorPages.values()].filter((page) => page.visible).length;
       toPages({ type: 'open', to });
+      /* the app's Studio: its openBrowser brings the app's window forward, never a browser tab */
+      if (stays) {
+        if (!open) openBrowser(address);
+        return json(res, 200, { project, url: address, pages: open, app: true });
+      }
       if (!open) {
         const before = pagesConnected;
         if (now) openBrowser(address);
@@ -1695,4 +1703,21 @@ function sendMedia(req, res, file, { keep = false, check = false } = {}) {
   /* A cancelled preview is normal: pipeline closes its file; its callback deliberately ignores the error. */
   pipeline(createReadStream(file, { start: from, end: to }), res, () => {});
   return undefined;
+}
+
+/** @type {import('node:os').CpuInfo[] | null} */
+let cpuSeen = null;
+/**
+ * Each core's busy share (0..1, two decimals) since the last call; the first call, with nothing to compare, says 0.
+ * @param {import('node:os').CpuInfo[]} [now]
+ */
+export function cpuLoad(now = cpus()) {
+  const before = cpuSeen ?? now;
+  cpuSeen = now;
+  return now.map((core, i) => {
+    const was = before[i]?.times ?? core.times;
+    const spent = /** @type {(keyof typeof core.times)[]} */ (['user', 'nice', 'sys', 'idle', 'irq']).map((k) => core.times[k] - was[k]);
+    const total = spent.reduce((a, b) => a + b, 0);
+    return total > 0 ? Math.round((1 - spent[3] / total) * 100) / 100 : 0;
+  });
 }

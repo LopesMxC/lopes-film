@@ -9,6 +9,18 @@ const TRASH = typeof navigator !== 'undefined' && /^win/i.test(navigator.platfor
   : typeof navigator !== 'undefined' && /^mac/i.test(navigator.platform) ? '废纸篓' : '回收站';
 
 export const zhCN: Words = {
+  studioChrome: {
+    program: "节目",
+    live: "直播",
+    source: "源",
+    before: "原片",
+    noSource: "选择一个视频片段，或把播放头放在上面，这里显示原始素材。",
+    agentWorking: "智能体剪辑中",
+    agentDone: "剪辑完成",
+    frame: "帧",
+    fps: "fps",
+    cpu: "CPU · {n} 核",
+  },
   nav: {
     projects: '项目',
     desktop: '桌面版',

@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Anime speed lines and impact frames, over footage or a drawing. A pure function of t, transparent page.
+    data-mode   focus   radial lines rushing to a point (a charge, a shout, a reveal)
+                impact  one or a few frames of black and white flash with heavy lines, then the focus lines (a hit, a punch line)
+                flow    horizontal streaks across the frame (running, a fast pan)
+    data-x/-y   the focus point, 0..1 of the frame (.5, .45)
+    data-lines  how many lines (90)        data-hole   share of the shorter side left clear round the point (.28)
+    data-at     second the impact lands (.15); data-flash how long the flash lasts in s (.12)
+    data-text   a sound word drawn big at the point on impact, e.g. "DON!" (none)
+  Look: --ink (#ffffff lines), --shade (#000 of the flash) as CSS variables on :root. Lines re-draw 12 times a second
+  (animation on twos, as anime does); set data-fps to change it. Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --ink: #ffffff; --shade: #000000; --font: 'Inter', 'Impact', system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body data-mode="focus" data-x=".5" data-y=".45">
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset, css = getComputedStyle(document.documentElement);
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const MODE = opt('mode', 'focus'), X = num('x', 0.5), Y = num('y', 0.45), LINES = Math.round(num('lines', 90)), HOLE = num('hole', 0.28);
+  const AT = num('at', 0.15), FLASH = num('flash', 0.12), FPS = num('fps', 12), WORD = opt('text', '');
+  const INK = css.getPropertyValue('--ink').trim() || '#fff', SHADE = css.getPropertyValue('--shade').trim() || '#000', FONT = css.getPropertyValue('--font').trim();
+  const canvas = document.getElementById('c'), g = canvas.getContext('2d');
+  /* a seeded random, so a frame number always gives the same lines */
+  const rand = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+
+  function focus(W, H, r, color, heavy) {
+    const cx = X * W, cy = Y * H, far = Math.hypot(W, H), hole = HOLE * Math.min(W, H);
+    g.fillStyle = color;
+    for (let i = 0; i < LINES; i++) {
+      const a = (i / LINES) * 2 * Math.PI + (r() - 0.5) * 0.08, inner = hole * (0.75 + r() * 0.6), wide = (heavy ? 0.022 : 0.011) * (0.4 + r());
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      g.lineTo(cx + Math.cos(a - wide) * far, cy + Math.sin(a - wide) * far);
+      g.lineTo(cx + Math.cos(a + wide) * far, cy + Math.sin(a + wide) * far);
+      g.closePath(); g.fill();
+    }
+  }
+  function flow(W, H, r) {
+    g.fillStyle = INK;
+    for (let i = 0; i < LINES * 0.6; i++) {
+      const y = r() * H, len = W * (0.15 + r() * 0.45), x = r() * (W + len) - len, h = H * (0.0015 + r() * 0.004);
+      g.globalAlpha = 0.35 + r() * 0.5; g.fillRect(x, y, len, h);
+    }
+    g.globalAlpha = 1;
+  }
+  function frame(t) {
+    const W = (canvas.width = Math.round(innerWidth * devicePixelRatio)), H = (canvas.height = Math.round(innerHeight * devicePixelRatio));
+    g.clearRect(0, 0, W, H);
+    const r = rand(Math.floor(t * FPS) + 7);
+    if (MODE === 'flow') return flow(W, H, r);
+    if (MODE === 'impact' && t >= AT && t < AT + FLASH) {
+      /* the impact frame: the picture goes to ink, lines in the shade's colour, then lets go */
+      g.fillStyle = INK; g.fillRect(0, 0, W, H);
+      focus(W, H, r, SHADE, true);
+    } else if (MODE !== 'impact' || t >= AT) {
+      const fade = MODE === 'impact' ? Math.max(0, 1 - (t - AT - FLASH) / 0.6) : 1;
+      g.globalAlpha = fade; focus(W, H, r, INK, false); g.globalAlpha = 1;
+    }
+    if (WORD && t >= AT) {
+      const k = Math.min(1, (t - AT) / 0.12), s = 1.25 - 0.25 * k, size = H * 0.16 * s;
+      g.save(); g.translate(X * W, Y * H); g.rotate(-0.12); g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = size * 0.12; g.strokeStyle = SHADE; g.lineJoin = 'round'; g.strokeText(WORD, 0, 0); g.fillStyle = INK; g.fillText(WORD, 0, 0); g.restore();
+    }
+  }
+  window.film = { duration: 1.5, ready: document.fonts ? document.fonts.ready : undefined, frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

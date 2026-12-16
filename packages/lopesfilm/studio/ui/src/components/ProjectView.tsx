@@ -137,6 +137,8 @@ import { FilmFullscreenBar, useFullscreenKeys } from './FilmFullscreenBar';
 import { ViewerBar } from './ViewerBar';
 import { ViewerZoom, ViewerZoomButton } from './ViewerZoom';
 import type { PlaybackClock } from './LiveTime';
+import { presenterFrontOps } from '@/lib/presenter-front';
+import { AgentStatusPill, MonitorHead, SourceMonitor, StudioStatusBar, useAgentPhase } from './StudioChrome';
 import { Toast, useToast } from './Toast';
 import { SpendAsks } from './SpendAsks';
 import { ExportCenter } from './export/ExportCenter';
@@ -436,6 +438,8 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
       pageSurface: (f) => `${folder}${f.path.split('/').map(encodeURIComponent).join('/')}`,
     };
   }, [projectId, folder, filesTick]);
+  /* a clip's own file, for the Source monitor */
+  const sourceUrl = React.useCallback((path: string) => `${folder}${path.split('/').map(encodeURIComponent).join('/')}`, [folder]);
   /* for the pictures' thumbnails in a menu built after the render that made it */
   const mediaSourcesRef = React.useRef(mediaSources);
   mediaSourcesRef.current = mediaSources;
@@ -863,6 +867,9 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timelineTracks, selectedKeys]);
   const selectedIds = React.useMemo(() => selectedBlocks.map((b) => b.id), [selectedBlocks]);
+  /* the studio look: the agent's state for the Program's LIVE, every clip for the Source monitor */
+  const agentPhase = useAgentPhase();
+  const allBlocks = React.useMemo(() => timelineTracks.flatMap((tr) => tr.blocks), [timelineTracks]);
 
   /* ── the timeline in a window of its own (lib/timeline-window) ── */
   /* the editor's window: whether the timeline is out in its window now (it says so every second) */
@@ -2552,7 +2559,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     },
   }), [projectId, loaded?.project.path, t]);
   /* stabilize / remove the background / follow the camera on a video clip (studio/server/media-fx.mjs): the new file takes the clip's place, except the camera data, which is only saved */
-  const runVideoTool = React.useCallback(async (block: TimelineBlock, tool: 'stabilize' | 'cutout-video' | 'camera-track' | 'face-follow', level?: string): Promise<string | null> => {
+  const runVideoTool = React.useCallback(async (block: TimelineBlock, tool: 'stabilize' | 'cutout-video' | 'camera-track' | 'face-follow' | 'presenter-front', level?: string): Promise<string | null> => {
     if (!block.loc || !block.src || !loaded?.project.path) return t('inspector.vtools.failed');
     const [file = '', frag = ''] = block.src.split('#', 2) as [string, string?];
     /* the face followed: found by itself, then the clip is zoomed in and panned so it stays at the centre (its motion, kept as the clip's keyframes) */
@@ -2570,6 +2577,17 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
         return e instanceof Error ? e.message : t('inspector.vtools.failed');
       }
     }
+    /* captions behind the presenter: the background taken out, the cut-out put back over the captions (lib/presenter-front) */
+    if (tool === 'presenter-front') {
+      try {
+        const base = outName(file.replace(/-(estavel|sem-fundo|camera)(-\d+)?(\.[^./]+)?$/, ''), 'video');
+        const made = (JSON.parse(await api.make(loaded.project.path, 'cutout-video', { src: file, out: `${base}-sem-fundo`, fps: Math.min(30, Math.max(12, Math.round(projectFps))) }, {})) as { src?: string }).src;
+        const ops = made && filmRef.current && block.clipId ? presenterFrontOps(filmRef.current, block.clipId, made) : null;
+        return ops ? await edit(ops) : t('inspector.vtools.failed');
+      } catch (e) {
+        return e instanceof Error ? e.message : t('inspector.vtools.failed');
+      }
+    }
     const suffix = tool === 'stabilize' ? 'estavel' : tool === 'cutout-video' ? 'sem-fundo' : 'camera';
     const base = outName(file.replace(/-(estavel|sem-fundo|camera)(-\d+)?(\.[^./]+)?$/, ''), 'video');
     try {
@@ -2581,7 +2599,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
     } catch (e) {
       return e instanceof Error ? e.message : t('inspector.vtools.failed');
     }
-  }, [loaded?.project.path, editBlocks, t, toast]);
+  }, [loaded?.project.path, editBlocks, edit, projectFps, t, toast]);
   const relinkInputRef = React.useRef<HTMLInputElement>(null);
   const relinkTarget = React.useRef<TimelineBlock | null>(null);
   const relinkBlock = React.useCallback(async (block: TimelineBlock, path: string | null) => {
@@ -5077,6 +5095,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
             {!studioHost?.tabs ? <div className="pointer-events-none absolute inset-0 flex min-w-0 items-center justify-center">
               <div className="pointer-events-auto flex min-w-0 max-w-full items-center">
                 {projectTitle}
+                <AgentStatusPill />
               </div>
             </div> : null}
             {/* the window's controls over this, then the app menu */}
@@ -5170,7 +5189,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
                       <Layers size={PANE_TOGGLE_ICON} />
                     </button>
                   </Tooltip>
-                  <span className="min-w-0 flex-1" />
+                  <MonitorHead label={t('studioChrome.program')} live={playing || agentPhase === 'working'} clock={playing ? clock : null} timeMs={timeMs} fps={projectFps} />
                   <Tooltip label={t(inspectorOpen ? 'inspector.hide' : 'inspector.show')} side="bottom">
                     <button type="button" onClick={() => setInspectorOpen(!inspectorOpen)}
                       aria-label={t(inspectorOpen ? 'inspector.hide' : 'inspector.show')}
@@ -5373,6 +5392,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
                 <>
                   {!editFree ? <PaneDivider width={inspectorShownWidth} onResize={commitInspectorWidth} containerRef={viewerRowRef} label={t('inspector.resize')} min={MIN_INSPECTOR} minRest={MIN_VIEWER} relative side={editPrefs.inspectorSide === 'left' ? 'start' : 'end'} style={{ order: editPrefs.inspectorSide === 'left' ? 21 : 79 }} /> : null}
                   <div className={`${PANE} shrink-0 bg-[var(--bg-panel)]`} data-workspace-inspector style={{ width: inspectorShownWidth, order: editPrefs.inspectorSide === 'left' ? 20 : 80, ...freeStyle('inspector') }}>
+                  <SourceMonitor blocks={allBlocks} picked={selectedBlocks} clock={clock} timeMs={timeMs} playing={playing} fileUrl={sourceUrl} />
                   {typeof inspectorContent === 'object' ? (
                     <ResourceInspector file={inspectorContent} url={(pickedSaved && inspectorContent === pickedMedia ? savedSources : mediaSources).file(inspectorContent)} width={inspectorShownWidth} onClose={closeInspector}
                       {...(!(pickedSaved && inspectorContent === pickedMedia) && loaded?.project.path ? { run: async (verb: string, args: Record<string, unknown>) => {
@@ -5471,6 +5491,7 @@ export function ProjectView({ projectId, onProject, onTimeline, nested, onLeave 
                 <div className="absolute inset-y-0 right-0"><AudioMeters levels={tools.levels} playing={playing} /></div>
               </div>
             ) : null}
+            <StudioStatusBar clock={clock} timeMs={timeMs} totalMs={totalMs} fps={projectFps} style={{ order: 3, marginTop: DOCK_GAP }} />
           </section>
           {/* the canvas in the panes' place: they stay laid out as they were, hidden under it; the gaps round it are the
               panes' lines (the one under the top bar, the one by the chat) */}

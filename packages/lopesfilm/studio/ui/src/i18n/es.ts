@@ -8,6 +8,18 @@ const TRASH = typeof navigator !== 'undefined' && /^win/i.test(navigator.platfor
   : typeof navigator !== 'undefined' && /^mac/i.test(navigator.platform) ? 'la Papelera' : 'la papelera';
 
 export const es: Words = {
+  studioChrome: {
+    program: "Programa",
+    live: "En vivo",
+    source: "Fuente",
+    before: "Antes",
+    noSource: "Elige un clip de vídeo, o pon el cabezal sobre uno, para ver aquí la toma en bruto.",
+    agentWorking: "Agente editando",
+    agentDone: "Edición lista",
+    frame: "Fotograma",
+    fps: "fps",
+    cpu: "CPU · {n} núcleos",
+  },
   nav: {
     projects: 'Proyectos',
     desktop: 'Escritorio',

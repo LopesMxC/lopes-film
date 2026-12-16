@@ -141,6 +141,8 @@ export const api = {
   update: () => call<{ update: NonNullable<StudioVersion['update']> }>('update', { method: 'POST', json: {} }),
   /** `lopesfilm doctor`, run by this Studio: the report to paste into an issue (src/doctor.mjs) */
   doctor: () => call<{ ok: boolean; text: string }>('doctor'),
+  /** how busy each of this computer's cores was since the last ask, 0..1 (the status bar's meter) */
+  cpu: () => call<{ cores: number[] }>('cpu').then((r) => r.cores),
   /** what went wrong in the last two weeks, newest first (src/problems.mjs) */
   problems: () => call<{ problems: StudioProblem[] }>('diagnostics/problems').then((r) => r.problems),
   /** the diagnostic file (server/diagnostics.mjs): `report` and the rest, zipped into the exports folder and shown there */

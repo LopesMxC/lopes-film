@@ -128,7 +128,8 @@ export function indexEntries(index) {
   const skills = /** @type {any} */ (index)?.version === 1 && Array.isArray(/** @type {any} */ (index).skills) ? /** @type {any[]} */ (/** @type {any} */ (index).skills) : [];
   return skills.filter((e) => typeof e?.name === 'string' && SKILL_NAME.test(e.name) && !WITHDRAWN.has(e.name)
     && typeof e.repo === 'string' && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(e.repo)
-    && e.path === `skills/${e.name}` && typeof e.version === 'string' && /^\d+\.\d+\.\d+$/.test(e.version)
+    /* the skill's folder in its repo: plain segments only (some repos keep skills under .claude/skills/ or plugins/…/skills/) */
+    && typeof e.path === 'string' && !e.path.includes('\\') && e.path.split('/').every((/** @type {string} */ p) => /^[\w.-]+$/.test(p) && p !== '.' && p !== '..') && typeof e.version === 'string' && /^\d+\.\d+\.\d+$/.test(e.version)
     && typeof e.commit === 'string' && /^[0-9a-f]{40}$/.test(e.commit) && (e.files === undefined || manifestFiles(e.files)))
     .map((e) => ({ name: e.name, repo: e.repo, path: e.path, version: e.version, commit: e.commit, ...(e.files ? { files: /** @type {CatalogFile[]} */ (manifestFiles(e.files)) } : {}) }));
 }

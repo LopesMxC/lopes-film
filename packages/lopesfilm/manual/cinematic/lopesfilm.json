@@ -1,0 +1,21 @@
+{
+  "order": 26,
+  "category": "edit",
+  "icon": "film",
+  "title": {
+    "en": "Cinematic",
+    "pt-BR": "Cinematográfico",
+    "zh-CN": "电影感",
+    "ja": "シネマティック",
+    "ko": "시네마틱",
+    "es": "Cinematográfico"
+  },
+  "summary": {
+    "en": "A film look and pace: wide bars, grain, vignette, graded palettes, halation, slow push-ins and J/L cuts.",
+    "pt-BR": "Visual e ritmo de cinema: faixas pretas, grão, vinheta, paletas de cor, halation, aproximação lenta e cortes J/L.",
+    "zh-CN": "电影的画面与节奏：宽银幕黑边、颗粒、暗角、调色风格、光晕、缓推镜头和 J/L 剪辑。",
+    "ja": "映画の見た目とテンポ：シネスコの黒帯、グレイン、ビネット、カラールック、ハレーション、ゆっくりした寄り、J／L カット。",
+    "ko": "영화 같은 화면과 리듬: 시네마 레터박스, 그레인, 비네팅, 컬러 룩, 헐레이션, 느린 푸시인, J/L 컷.",
+    "es": "Aspecto y ritmo de cine: franjas negras, grano, viñeta, paletas de color, halación, acercamientos lentos y cortes J/L."
+  }
+}

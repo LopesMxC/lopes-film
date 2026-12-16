@@ -278,3 +278,40 @@ html[data-light] *, html[data-light] *::before, html[data-light] *::after { back
 html[data-light] [data-block-id], html[data-light] [data-block-id]:hover { filter: none !important; box-shadow: none !important; }
 html[data-light] .lf-export::before { display: none; }
 html[data-light] :is(button, [role='button'], [role='tab'], summary):hover { transform: none !important; }
+
+/* ── Studio look (v192, FigCraft "Lopes.Film v192 - Visual de estudio"): monitors with small-caps mono headers, a
+   red LIVE dot, the timecode on the right; the Source monitor (the raw take: before) over the inspector; the agent's
+   state beside the project's name; a status bar with the frame and each core's load ── */
+.lf-monitor-head { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 4px; }
+.lf-monitor-label { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+.lf-monitor-label.lf-live { color: var(--accent); }
+.lf-monitor-tc { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lf-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); animation: lf-live 1.6s var(--ease-ui) infinite; }
+@keyframes lf-live { 50% { opacity: 0.35; } }
+.lf-status-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; margin-left: 8px; padding: 0 9px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap; animation: lf-menu-in var(--d-fast) var(--ease-smooth) both; }
+.lf-status-pill[data-phase='working'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.lf-status-pill[data-phase='done'] { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 40%, transparent); }
+.lf-status-pill .lf-live-dot { width: 6px; height: 6px; }
+
+.lf-source { flex: none; border-bottom: 1px solid var(--border); }
+.lf-source-head { display: flex; align-items: center; gap: 2px; width: 100%; height: 34px; padding: 0 10px; color: var(--text-faint); }
+.lf-source-head:hover { color: var(--text); }
+.lf-source-frame { position: relative; margin: 0 10px 10px; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: #000; }
+.lf-source-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lf-source-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 18px; text-align: center; font-size: 12px; line-height: 1.45; color: var(--text-faint); background: var(--bg-field); }
+.lf-tag { position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 4px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: rgba(20, 20, 24, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+
+.lf-statusbar { display: flex; align-items: center; gap: 10px; height: 28px; flex: none; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-panel); }
+.lf-meter { position: relative; width: 120px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--bg-field); }
+.lf-meter > span { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: var(--accent); border-radius: 3px; }
+.lf-cores { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.lf-cores > span { width: 5px; border-radius: 1.5px; background: color-mix(in srgb, var(--accent) 70%, var(--text-faint)); transition: height var(--d-medium) var(--ease-ui); }
+.lf-cores > span[data-hot] { background: var(--warn); }
+
+/* the timeline's track names in the same small mono caps */
+[data-workspace-timeline] :is([data-track-label], .track-label) { font-family: var(--font-mono); letter-spacing: 0.06em; }
+@media (prefers-reduced-motion: reduce) { .lf-live-dot, .lf-status-pill { animation: none !important; } }
+html[data-ui-motion='reduced'] .lf-live-dot { animation: none; }
+html[data-light] .lf-cores > span { transition: none; }

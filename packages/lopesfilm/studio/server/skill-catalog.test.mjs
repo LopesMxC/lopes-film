@@ -114,6 +114,14 @@ test('the shipped snapshot offers no skill and a withdrawn one never comes back 
   assert.deepEqual(indexEntries({ version: 1, skills: [{ name: 'replicate', repo: 'https://github.com/lopesfilm/skill-replicate', path: 'skills/replicate', version: '0.1.3', commit: sha }] }), []);
 });
 
+test('a skill may sit anywhere in its repo, by plain folder names only', () => {
+  const sha = 'd'.repeat(40);
+  const at = (path) => indexEntries({ version: 1, skills: [{ name: 'animate-any-style', repo: 'https://github.com/a/b', path, version: '1.0.0', commit: sha }] }).length;
+  assert.equal(at('plugins/animate/skills/animate'), 1);
+  assert.equal(at('.claude/skills/color-grade'), 1);
+  for (const bad of ['skills/../../x', 'skills//x', '/skills/x', 'skills\\x', 'skills/x y']) assert.equal(at(bad), 0, bad);
+});
+
 test('unsafe or incomplete manifest paths cannot escape a catalog folder', () => {
   const file = { path: 'SKILL.md', size: 1, sha256: 'a'.repeat(64) };
   assert.ok(manifestFiles([file]));
