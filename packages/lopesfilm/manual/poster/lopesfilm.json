@@ -1,0 +1,21 @@
+{
+  "order": 28,
+  "category": "motion",
+  "icon": "layers",
+  "title": {
+    "en": "Poster reel",
+    "pt-BR": "Poster reel",
+    "zh-CN": "海报短片",
+    "ja": "ポスターリール",
+    "ko": "포스터 릴",
+    "es": "Reel de pósters"
+  },
+  "summary": {
+    "en": "A voice-over turned into editorial posters, one per line: black-and-white photos, a red accent, huge cropped type and the subject in front of the word.",
+    "pt-BR": "A narração vira uma sequência de pôsteres editoriais, um por frase: foto em preto e branco, detalhe vermelho, tipografia gigante cortada e a pessoa na frente da palavra.",
+    "zh-CN": "把旁白变成一张张编辑风海报，每句一张：黑白照片、红色点缀、被裁切的巨大文字，人物在文字前。",
+    "ja": "ナレーションを一行ずつ編集デザインのポスターに：モノクロ写真、赤のアクセント、はみ出す巨大な文字、文字の前に立つ人物。",
+    "ko": "내레이션을 한 줄씩 에디토리얼 포스터로: 흑백 사진, 빨간 포인트, 잘린 거대한 글자, 글자 앞의 인물.",
+    "es": "La voz en off convertida en pósters editoriales, uno por frase: fotos en blanco y negro, un acento rojo, tipografía enorme recortada y la persona delante de la palabra."
+  }
+}

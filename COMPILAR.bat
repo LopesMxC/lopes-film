@@ -311,23 +311,41 @@ echo.
 echo [..] Esperando o GitHub terminar ^(leva uns 15 a 25 minutos por versao^)...
 set "GH_FALHOU="
 gh run watch %RUNID% --exit-status --interval 30
-if errorlevel 1 (
-  rem as maquinas Mac do GitHub tem fila: um job que nao achou maquina falha sem culpa do codigo. Tenta de novo so os que falharam
-  echo.
-  echo [..] Alguns builds falharam ^(muitas vezes a fila de Mac do GitHub^). Tentando de novo so os que falharam...
-  gh run rerun %RUNID% --failed >nul 2>nul
-  timeout /t 15 /nobreak >nul
-  gh run watch %RUNID% --exit-status --interval 30
-  if errorlevel 1 set "GH_FALHOU=1"
-)
+if not errorlevel 1 goto :gh_baixar_pronto
+rem as maquinas Mac do GitHub tem fila: um job que nao achou maquina falha sem culpa do codigo. Tenta de novo so os que falharam, ate 2 vezes
+set /a GH_REPETE=0
+:gh_repetir
+set /a GH_REPETE+=1
+echo.
+echo [..] Alguns builds falharam ^(muitas vezes a fila de Mac do GitHub^). Tentativa %GH_REPETE% de 2 so com os que falharam...
+gh run rerun %RUNID% --failed >nul 2>nul
+timeout /t 15 /nobreak >nul
+gh run watch %RUNID% --exit-status --interval 30
+if not errorlevel 1 goto :gh_baixar_pronto
+if %GH_REPETE% lss 2 goto :gh_repetir
+set "GH_FALHOU=1"
+:gh_baixar_pronto
 if defined GH_FALHOU echo.
 if defined GH_FALHOU echo [!!] Mesmo assim alguns builds falharam ^(os marcados com X abaixo^). Baixando os que ficaram prontos.
 if defined GH_FALHOU gh run view %RUNID%
 set "PASTA_GH=%CD%\INSTALADORES\_download_github"
 if exist "%PASTA_GH%" rmdir /s /q "%PASTA_GH%"
-rem baixa tudo o que o build fez (so o que foi pedido: Windows, Mac ou os dois)
+rem baixa tudo o que o build fez (so o que foi pedido: Windows, Mac ou os dois); a conexao pode cair no meio: ate 3 tentativas
+set /a GH_BAIXA=0
+:gh_baixar_de_novo
+set /a GH_BAIXA+=1
+if exist "%PASTA_GH%" rmdir /s /q "%PASTA_GH%"
 gh run download %RUNID% -D "%PASTA_GH%"
-if errorlevel 1 exit /b 1
+if not errorlevel 1 goto :gh_baixou
+if %GH_BAIXA% lss 3 (
+  echo [..] O download caiu. Tentando de novo ^(%GH_BAIXA% de 3^)...
+  timeout /t 10 /nobreak >nul
+  goto :gh_baixar_de_novo
+)
+rem tres quedas: fica com o que chegou, se chegou algo
+echo [!!] Nao deu para baixar tudo. Ficando com o que chegou; o link do build tem o resto.
+set "GH_FALHOU=1"
+:gh_baixou
 for /r "%PASTA_GH%" %%f in (*.exe *.dmg *.zip) do copy /y "%%f" "INSTALADORES\" >nul
 rmdir /s /q "%PASTA_GH%"
 if defined GH_FALHOU (

@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  Glow ring: a band of light that orbits the person (waist, chest or head), seen in perspective, a bright comet running
+  round it, with optional words riding the ring. A pure function of t, drawn on a canvas.
+
+  Depth: two copies with the same settings, the person's cut-out between them:
+    data-layer="back"   (under the cut-out) the half behind the body
+    data-layer="front"  (over the cut-out)  the half in front
+  (?layer=… in the address does the same; "both" draws the whole ring.)
+
+  Settings, on <body> (an address's ?name=value wins):
+    data-x/-y     the ring's centre, 0..1 of the frame (.5, .62)    data-width  its width, share of the frame's width (.7)
+    data-tilt     how open it is, 0 (a line) .. 1 (a circle) (.22)   data-roll   degrees it leans (-6)
+    data-spin     turns a second of the comet (.35)                  data-in     seconds it takes to draw itself (.8)
+    data-text     words riding the ring (none)                       data-thick  its line, share of the frame's height (.006); the words are 4% of it
+    data-mode     glow (a band of light, default) | ribbon (a solid satin band, darker on its far side: use --color #8a5a2b and data-thick .03)
+  Look: --color (#4de0ff), --core (#ffffff), --font. Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --color: #4de0ff; --core: #ffffff; --font: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body data-layer="both">
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset, css = getComputedStyle(document.documentElement);
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const LAYER = opt('layer', 'both'), X = num('x', 0.5), Y = num('y', 0.62), WIDTH = num('width', 0.7), TILT = num('tilt', 0.22);
+  const ROLL = (num('roll', -6) * Math.PI) / 180, SPIN = num('spin', 0.35), IN = Math.max(0.01, num('in', 0.8)), THICK = num('thick', 0.006);
+  const RIBBON = opt('mode', 'glow') === 'ribbon', TEXT = opt('text', ''), COLOR = css.getPropertyValue('--color').trim() || '#4de0ff', CORE = css.getPropertyValue('--core').trim() || '#fff';
+  const FONT = css.getPropertyValue('--font').trim();
+  const canvas = document.getElementById('c'), g = canvas.getContext('2d');
+  const N = 240;
+  /* a point of the ring at angle a: sin(a) > 0 is the near side (lower on screen, in front of the person) */
+  const point = (a, cx, cy, rx, ry) => {
+    const x = rx * Math.cos(a), y = ry * Math.sin(a);
+    return [cx + x * Math.cos(ROLL) - y * Math.sin(ROLL), cy + x * Math.sin(ROLL) + y * Math.cos(ROLL)];
+  };
+  const shows = (a) => LAYER === 'both' || (LAYER === 'front') === (Math.sin(a) > 0);
+  function frame(t) {
+    const W = (canvas.width = Math.round(innerWidth * devicePixelRatio)), H = (canvas.height = Math.round(innerHeight * devicePixelRatio));
+    g.clearRect(0, 0, W, H);
+    const cx = X * W, cy = Y * H, rx = (WIDTH * W) / 2, ry = rx * TILT, drawn = Math.min(1, t / IN);
+    const head = SPIN * t * 2 * Math.PI + Math.PI / 2;
+    g.lineCap = 'round';
+    for (let i = 0; i < N * drawn; i++) {
+      const a0 = (i / N) * 2 * Math.PI + Math.PI / 2, a1 = ((i + 1.2) / N) * 2 * Math.PI + Math.PI / 2, mid = (a0 + a1) / 2;
+      if (!shows(mid)) continue;
+      /* the comet: bright at its head, fading over three quarters of a turn behind it */
+      const behind = (((head - mid) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const glow = 0.28 + 0.72 * Math.max(0, 1 - behind / (1.5 * Math.PI)) ** 2;
+      const near = 0.55 + 0.45 * Math.max(0, Math.sin(mid));
+      const [x0, y0] = point(a0, cx, cy, rx, ry), [x1, y1] = point(a1, cx, cy, rx, ry);
+      const w = THICK * H * (0.6 + 0.6 * near);
+      if (RIBBON) {
+        /* satin: lit on the near side, in shadow behind; a thin highlight along its top edge */
+        g.globalAlpha = 1; g.shadowBlur = 0; g.strokeStyle = `color-mix(in srgb, ${COLOR} ${Math.round(55 + 45 * near)}%, black)`; g.lineWidth = THICK * H * (0.5 + 0.5 * near);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+        g.globalAlpha = 0.35 * near; g.strokeStyle = CORE; g.lineWidth = THICK * H * 0.12;
+        g.beginPath(); g.moveTo(x0, y0 - THICK * H * 0.25); g.lineTo(x1, y1 - THICK * H * 0.25); g.stroke();
+        continue;
+      }
+      g.globalAlpha = glow * 0.35; g.strokeStyle = COLOR; g.lineWidth = w * 5; g.shadowColor = COLOR; g.shadowBlur = w * 6;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.globalAlpha = glow; g.lineWidth = w; g.shadowBlur = w * 2;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.globalAlpha = glow * 0.9; g.strokeStyle = CORE; g.lineWidth = w * 0.35; g.shadowBlur = 0;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+    g.globalAlpha = 1; g.shadowBlur = 0;
+    if (TEXT && drawn >= 1) {
+      /* the words ride the ring, centred on the comet's head; seen from behind on the far side, as on a ribbon */
+      const size = H * 0.042;
+      g.font = `700 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const chars = [...TEXT], step = (size * 0.62) / rx;
+      chars.forEach((ch, k) => {
+        const a = head - (k - (chars.length - 1) / 2) * step;
+        if (!shows(a)) return;
+        const [x, y] = point(a, cx, cy - size * 0.9, rx, ry), face = Math.sin(a), depth = 0.6 + 0.4 * Math.max(0, face);
+        g.save(); g.translate(x, y); g.rotate(ROLL); g.scale(face * depth, depth);
+        g.fillStyle = CORE; g.shadowColor = COLOR; g.shadowBlur = size * 0.6; g.fillText(ch, 0, 0); g.restore();
+      });
+    }
+  }
+  window.film = { duration: 4, ready: document.fonts ? document.fonts.ready : undefined, frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

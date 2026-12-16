@@ -18,10 +18,18 @@ export interface ReleaseNote { kind: NoteKind; text: string }
 export interface ReleaseNotes { version: string; date: string; notes: Record<Exclude<Language, 'pt-BR'>, ReleaseNote[]> & Partial<Record<'pt-BR', ReleaseNote[]>> }
 
 export const RELEASE: ReleaseNotes = {
-  "version": "0.3.238",
+  "version": "0.3.240",
   "date": "2026-12-16",
   "notes": {
     "en": [
+      {
+        "kind": "new",
+        "text": "Poster reels (a voice-over as editorial posters), paper collage animation, a face-tracking frame with pinned words, a satin ribbon round the person, and putting the person in a new room."
+      },
+      {
+        "kind": "new",
+        "text": "More depth pieces: a glowing ring orbiting the person, a huge word behind the head with a glass tag, and glass cards fanned in front of them."
+      },
       {
         "kind": "new",
         "text": "Studio look: Program and Source monitors (the raw take beside the edit), a LIVE dot and timecode, the agent's state by the project name, and a status bar with frame, fps and each core's load."
@@ -46,6 +54,14 @@ export const RELEASE: ReleaseNotes = {
     "pt-BR": [
       {
         "kind": "new",
+        "text": "Poster reel (a narração vira pôsteres editoriais), animação de colagem de papel, mira que segue o rosto com palavras presas, fita em volta da pessoa e trocar o ambiente atrás dela."
+      },
+      {
+        "kind": "new",
+        "text": "Mais peças de profundidade: anel de luz em órbita da pessoa, palavra gigante atrás da cabeça com etiqueta de vidro e cards de vidro em leque na frente dela."
+      },
+      {
+        "kind": "new",
         "text": "Visual de estúdio: monitores Programa e Fonte (o bruto ao lado da edição), ponto AO VIVO e timecode, o estado da IA ao lado do nome do projeto e uma barra com quadro, qps e o uso de cada núcleo."
       },
       {
@@ -66,6 +82,14 @@ export const RELEASE: ReleaseNotes = {
       }
     ],
     "es": [
+      {
+        "kind": "new",
+        "text": "Reels de pósters (la voz en off como pósters editoriales), animación de collage de papel, un marco que sigue la cara con palabras, una cinta alrededor de la persona y llevarla a otra habitación."
+      },
+      {
+        "kind": "new",
+        "text": "Más piezas de profundidad: un anillo de luz que orbita a la persona, una palabra enorme detrás de la cabeza con etiqueta de vidrio y tarjetas de vidrio en abanico delante."
+      },
       {
         "kind": "new",
         "text": "Aspecto de estudio: monitores Programa y Fuente (la toma en bruto junto a la edición), punto EN VIVO y código de tiempo, el estado del agente junto al proyecto y una barra con fotograma, fps y carga de cada núcleo."
@@ -90,6 +114,14 @@ export const RELEASE: ReleaseNotes = {
     "zh-CN": [
       {
         "kind": "new",
+        "text": "海报短片（旁白变成编辑风海报）、纸拼贴动画、跟踪人脸的取景框与文字、环绕人物的缎带，以及给人物换背景房间。"
+      },
+      {
+        "kind": "new",
+        "text": "更多景深元素：环绕人物的光环、头后的超大文字与玻璃标签、在人物前方扇形展开的玻璃卡片。"
+      },
+      {
+        "kind": "new",
         "text": "工作室外观：节目与源监视器（原片与剪辑并排）、直播红点与时间码、项目名旁的智能体状态，以及显示帧、帧率和每个核心负载的状态栏。"
       },
       {
@@ -112,6 +144,14 @@ export const RELEASE: ReleaseNotes = {
     "ja": [
       {
         "kind": "new",
+        "text": "ポスターリール（ナレーションを編集デザインのポスターに）、紙のコラージュアニメ、顔を追うフレームと文字、人物を巻くリボン、人物を別の部屋へ。"
+      },
+      {
+        "kind": "new",
+        "text": "奥行きの素材を追加：人物を周回する光のリング、頭の後ろの巨大な文字とガラスのタグ、手前に扇状に並ぶガラスのカード。"
+      },
+      {
+        "kind": "new",
         "text": "スタジオ風の見た目：プログラムとソースのモニター（元素材と編集を並べて）、ライブの赤い点とタイムコード、プロジェクト名の横にエージェントの状態、フレーム・fps・各コアの負荷を示すステータスバー。"
       },
       {
@@ -132,6 +172,14 @@ export const RELEASE: ReleaseNotes = {
       }
     ],
     "ko": [
+      {
+        "kind": "new",
+        "text": "포스터 릴(내레이션을 에디토리얼 포스터로), 종이 콜라주 애니메이션, 얼굴을 따라가는 프레임과 글자, 인물을 감싸는 리본, 인물을 다른 방으로 옮기기."
+      },
+      {
+        "kind": "new",
+        "text": "깊이 요소 추가: 인물 주위를 도는 빛의 고리, 머리 뒤의 큰 글자와 유리 태그, 앞에 부채꼴로 펼쳐지는 유리 카드."
+      },
       {
         "kind": "new",
         "text": "스튜디오 화면: 프로그램과 소스 모니터(원본과 편집본을 나란히), 라이브 빨간 점과 타임코드, 프로젝트 이름 옆 에이전트 상태, 프레임·fps·코어별 부하를 보여 주는 상태 표시줄."

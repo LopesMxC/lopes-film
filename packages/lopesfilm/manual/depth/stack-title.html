@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Stack title: one huge, thin word with a small line above and below it ("real estate / PRO / for listing reels"), meant
+  to sit BEHIND the cut-out person, so the head covers part of the word. An optional tag, a small glass pill, points at
+  a spot in the shot. A pure function of t; transparent page.
+
+  Settings, on <body> (an address's ?name=value wins):
+    data-word    the big word (pro)              data-top / data-bottom   the small lines (none)
+    data-x/-y    the word's centre, 0..1 (.5, .3) data-size   the word's height, share of the frame's height (.2)
+    data-tag     a pill's text (none)            data-tag-x/-y  where the pill sits, 0..1 (.38, .55)
+    data-in      second it arrives at (0)
+  Look: --from, --to (the word's gradient), --ink (the small lines), --font, --weight. It leaves in its clip's last .4 s.
+  Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --from: #b9d7ff; --to: #4f8fe8; --ink: #ffffff; --font: 'Inter', 'Segoe UI', system-ui, sans-serif; --weight: 300; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: var(--font); }
+  #stack { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 50%; }
+  #word { font-weight: var(--weight); line-height: .82; letter-spacing: -0.045em; white-space: nowrap;
+    background: linear-gradient(180deg, var(--from), var(--to)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 .02em .06em rgba(0, 0, 0, .25)); }
+  .line { color: var(--ink); font-weight: 500; letter-spacing: .01em; white-space: nowrap; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
+  #tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: .5em; padding: .45em .9em .45em .5em; border-radius: 999px;
+    color: #fff; font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, .16); backdrop-filter: blur(14px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35), 0 8px 24px rgba(0, 0, 0, .25); }
+  #tag i { width: 1.4em; height: 1.4em; border-radius: 50%; background: linear-gradient(135deg, var(--from), var(--to)); flex: none; }
+</style>
+</head>
+<body data-word="pro" data-top="real estate" data-bottom="for listing reels">
+<div id="stack"><div class="line" id="top"></div><div id="word"></div><div class="line" id="bottom"></div></div>
+<div id="tag"><i></i><span></span></div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset;
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const $ = (id) => document.getElementById(id);
+  $('word').textContent = opt('word', ''); $('top').textContent = opt('top', ''); $('bottom').textContent = opt('bottom', '');
+  const TAG = opt('tag', '');
+  $('tag').querySelector('span').textContent = TAG;
+  if (!TAG) $('tag').style.display = 'none';
+  const X = num('x', 0.5), Y = num('y', 0.3), SIZE = num('size', 0.2), IN = num('in', 0), TX = num('tagX', 0.38), TY = num('tagY', 0.55);
+  const ease = (u) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+  const length = () => { const l = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clip-length')); return Number.isFinite(l) && l > 0 ? l : film.duration; };
+  function frame(t) {
+    const W = innerWidth, H = innerHeight, u = t - IN, out = ease((t - (length() - 0.4)) / 0.4);
+    const stack = $('stack');
+    $('word').style.fontSize = `${SIZE * H / 0.82}px`;
+    for (const id of ['top', 'bottom']) $(id).style.fontSize = `${SIZE * H * 0.13}px`;
+    const a = ease(u / 0.7);
+    stack.style.transform = `translate(${X * W - stack.offsetWidth / 2}px, ${Y * H - stack.offsetHeight / 2 + (1 - a) * H * 0.03 - out * H * 0.02}px) scale(${0.92 + 0.08 * a})`;
+    stack.style.opacity = String(a * (1 - out));
+    stack.style.filter = `blur(${(1 - a) * 12}px)`;
+    $('top').style.transform = $('bottom').style.transform = `translateY(${(1 - ease((u - 0.2) / 0.5)) * 10}px)`;
+    $('top').style.opacity = $('bottom').style.opacity = String(ease((u - 0.2) / 0.5));
+    const tag = $('tag'), b = ease((u - 0.5) / 0.45);
+    tag.style.fontSize = `${H * 0.018}px`;
+    tag.style.transform = `translate(${TX * W - tag.offsetWidth / 2}px, ${TY * H - tag.offsetHeight / 2}px) scale(${0.8 + 0.2 * b})`;
+    tag.style.opacity = String(b * (1 - out));
+  }
+  const film = (window.film = { duration: 3.5, ready: document.fonts ? document.fonts.ready : undefined, frame });
+  frame(0);
+})();
+</script>
+</body>
+</html>

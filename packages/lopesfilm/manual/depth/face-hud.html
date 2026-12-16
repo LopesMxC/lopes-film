@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  Face HUD: a tracking frame that follows the person's face (brackets at its corners, or a dashed box), small mono
+  readouts beside it (FACE 0.97, its centre), and optional words pinned to it: a big one above ("10x") and a line below
+  ("a second"). It reads the real face track, so it moves with the face. A pure function of t.
+
+  First: `lopesfilm get face-track --src assets/a.mp4 --from <s> --to <s>`; it saves a JSON of the face box on every
+  frame. Then, on <body> (an address's ?name=value wins), paths relative to THIS page:
+    data-track   that JSON (../assets/…json)      data-from  the source second this clip's t = 0 shows (its #t= in)
+    data-speed   the clip's speed (1)             data-style brackets (default) | dashed
+    data-big     a big word over the face (none)  data-line  a line under it (none)
+    data-readout 1 shows the small numbers (1)
+  The video must fill the frame (cover, not moved or scaled): the box is in the picture's 0..1. Look: --hud (#ffffff),
+  --big (#f5c64a), --mono, --font. Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --hud: #ffffff; --big: #f5c64a; --mono: 'Geist Mono', 'JetBrains Mono', Consolas, monospace; --font: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body data-style="brackets" data-readout="1">
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset, css = getComputedStyle(document.documentElement);
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const TRACK = opt('track', ''), SPEED = num('speed', 1), STYLE = opt('style', 'brackets'), BIG = opt('big', ''), LINE = opt('line', '');
+  const READOUT = opt('readout', '1') !== '0';
+  const HUD = css.getPropertyValue('--hud').trim() || '#fff', BIGC = css.getPropertyValue('--big').trim() || '#f5c64a';
+  const MONO = css.getPropertyValue('--mono').trim(), FONT = css.getPropertyValue('--font').trim();
+  let frames = [], from = num('from', NaN);
+  const ready = (async () => {
+    if (TRACK) try { frames = (await (await fetch(TRACK)).json()).frames ?? []; } catch (e) { console.warn('face-hud: could not read', TRACK, e); }
+    if (!Number.isFinite(from)) from = frames[0]?.t ?? 0;
+    if (document.fonts) await document.fonts.ready;
+  })();
+  /* the face box at source second s: between the two frames around it */
+  function boxAt(s) {
+    if (!frames.length) return { x: 0.4, y: 0.3, w: 0.2, h: 0.2, sure: 0 };
+    let i = frames.findIndex((f) => f.t > s);
+    if (i <= 0) return frames[i === 0 ? 0 : frames.length - 1];
+    const a = frames[i - 1], b = frames[i], k = (s - a.t) / Math.max(1e-6, b.t - a.t), mix = (p) => a[p] + (b[p] - a[p]) * k;
+    return { x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h'), sure: a.sure ?? b.sure ?? 1 };
+  }
+  const canvas = document.getElementById('c'), g = canvas.getContext('2d');
+  function frame(t) {
+    const W = (canvas.width = Math.round(innerWidth * devicePixelRatio)), H = (canvas.height = Math.round(innerHeight * devicePixelRatio));
+    g.clearRect(0, 0, W, H);
+    const f = boxAt(from + t * SPEED), pop = Math.min(1, t / 0.25), grow = 1 + (1 - pop) * 0.25;
+    const cx = (f.x + f.w / 2) * W, cy = (f.y + f.h / 2) * H, bw = f.w * W * 1.25 * grow, bh = f.h * H * 1.3 * grow;
+    const x0 = cx - bw / 2, y0 = cy - bh / 2, line = Math.max(2, H * 0.0025), arm = Math.min(bw, bh) * 0.22;
+    g.globalAlpha = pop; g.strokeStyle = HUD; g.lineWidth = line; g.lineCap = 'square';
+    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = line * 3;
+    if (STYLE === 'dashed') {
+      g.setLineDash([line * 4, line * 3]); g.lineDashOffset = -t * line * 20; g.strokeRect(x0, y0, bw, bh); g.setLineDash([]);
+    } else {
+      for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x0 + bw, y0, -1, 1], [x0, y0 + bh, 1, -1], [x0 + bw, y0 + bh, -1, -1]]) {
+        g.beginPath(); g.moveTo(x + dx * arm, y); g.lineTo(x, y); g.lineTo(x, y + dy * arm); g.stroke();
+      }
+    }
+    if (READOUT) {
+      const s = H * 0.012;
+      g.font = `600 ${s}px ${MONO}`; g.fillStyle = HUD; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText(`FACE ${(f.sure ?? 1).toFixed(2)}`, x0 + bw + s, y0);
+      g.fillText(`X ${(f.x + f.w / 2).toFixed(3)}`, x0 + bw + s, y0 + s * 1.5);
+      g.fillText(`Y ${(f.y + f.h / 2).toFixed(3)}`, x0 + bw + s, y0 + s * 3);
+    }
+    g.shadowBlur = 0;
+    const words = Math.min(1, Math.max(0, (t - 0.15) / 0.3));
+    if (BIG && words > 0) {
+      const size = bh * 0.55;
+      g.font = `300 ${size}px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.globalAlpha = words; g.fillStyle = BIGC; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = size * 0.08;
+      g.fillText(BIG, cx, y0 - bh * 0.08 + (1 - words) * size * 0.2);
+    }
+    if (LINE && words > 0) {
+      const size = bh * 0.16;
+      g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.globalAlpha = words;
+      g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = size * 0.3;
+      g.fillText(LINE, cx, y0 + bh + size * 0.3);
+    }
+    g.globalAlpha = 1; g.shadowBlur = 0;
+  }
+  window.film = { duration: 3, ready, frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

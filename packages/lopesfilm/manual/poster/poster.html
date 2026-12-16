@@ -1,0 +1,133 @@
+<!doctype html>
+<!--
+  Poster: one beat of a poster reel. An editorial poster that builds itself on the line it illustrates: a photo in
+  black and white, one accent colour (a circle, a bar), a huge word cut by the frame's edge, the subject cut out and
+  standing in front of the word, small editorial text (an index, a kicker, a note). A pure function of t.
+
+  Settings, on <body> (an address's ?name=value wins). Paths are relative to THIS page (in scenes/: ../assets/…):
+    data-layout   circle  paper ground, the accent circle behind the subject, the word across the bottom
+                  crop    the word huge and cut by the frame's sides, the subject over it
+                  dark    black ground, the subject in grey, the word low in white, an accent bar
+                  frame   paper ground, the photo in a framed window, the word under it
+    data-image    the photo (whole picture)            data-subject  the subject cut out, a PNG with transparency (optional)
+    data-word     the huge word (one word)             data-kicker   a short line above it
+    data-note     tiny text in a corner                data-index    "01", "02"… in the opposite corner
+    data-in       the second the poster starts building (0); everything lands within .9 s of it
+  Look: --paper, --ink, --accent, --font (the word), --serif (the small text). Grey photo: --grey 1 (0 keeps colour).
+  Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --paper: #ece9e3; --ink: #121212; --accent: #d62839; --grey: 1;
+    --font: 'Inter', 'Helvetica Neue', Arial, sans-serif; --serif: 'Times New Roman', Georgia, serif; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+  body[data-layout='dark'] { background: #0d0d0d; }
+  #p { position: absolute; inset: 0; overflow: hidden; }
+  .abs { position: absolute; }
+  #photo, #subject { object-fit: cover; filter: grayscale(var(--grey)) contrast(1.08); }
+  #subject { object-fit: contain; }
+  #circle { border-radius: 50%; background: var(--accent); }
+  #bar { background: var(--accent); z-index: 2; }
+  #word { font-family: var(--font); font-weight: 900; letter-spacing: -0.06em; line-height: .8; white-space: nowrap; color: var(--ink); text-transform: uppercase; }
+  body[data-layout='dark'] #word { color: #f4f1ea; text-transform: none; letter-spacing: -0.05em; }
+  body[data-layout='circle'] #word, body[data-layout='frame'] #word { text-transform: none; font-weight: 800; }
+  .small { font-family: var(--serif); color: var(--ink); white-space: nowrap; }
+  body[data-layout='dark'] .small { color: #d9d5cc; }
+  #kicker { font-family: var(--font); font-weight: 600; letter-spacing: -0.01em; }
+  #rule { background: var(--ink); opacity: .7; }
+  body[data-layout='dark'] #rule { background: #d9d5cc; }
+  #window { overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+</style>
+</head>
+<body data-layout="circle" data-word="talent" data-kicker="it's not about" data-index="01" data-note="Lopes.Film">
+<div id="p">
+  <div id="circle" class="abs"></div>
+  <div id="bar" class="abs"></div>
+  <div id="window" class="abs"><img id="photo" class="abs" alt=""></div>
+  <div id="word" class="abs"></div>
+  <img id="subject" class="abs" alt="">
+  <div id="kicker" class="abs small"></div>
+  <div id="rule" class="abs"></div>
+  <div id="index" class="abs small"></div>
+  <div id="note" class="abs small"></div>
+</div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), d = document.body.dataset;
+  const opt = (n, f) => q.get(n) ?? d[n] ?? f;
+  const num = (n, f) => { const v = parseFloat(opt(n, '')); return Number.isFinite(v) ? v : f; };
+  const LAYOUT = opt('layout', 'circle'), IN = num('in', 0);
+  document.body.dataset.layout = LAYOUT;
+  const $ = (id) => document.getElementById(id);
+  $('word').textContent = opt('word', ''); $('kicker').textContent = opt('kicker', '');
+  $('index').textContent = opt('index', ''); $('note').textContent = opt('note', '');
+  const IMAGE = opt('image', ''), SUBJECT = opt('subject', '');
+  const load = (img, src) => new Promise((done) => { if (!src) { img.style.display = 'none'; return done(); } img.onload = img.onerror = () => done(); img.src = src; });
+  const ready = Promise.all([load($('photo'), IMAGE), load($('subject'), SUBJECT), document.fonts ? document.fonts.ready : null]);
+  /* easing: out-expo for slides, a little overshoot for the circle */
+  const out = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.pow(2, -10 * u));
+  const back = (u) => { if (u <= 0) return 0; if (u >= 1) return 1; const c = 1.6; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+  const box = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: w == null ? '' : `${w}px`, height: h == null ? '' : `${h}px` });
+  const hide = (...ids) => ids.forEach((id) => { $(id).style.display = 'none'; });
+  /* the word sized to fill `share` of the width (measured, so any word fits its layout) */
+  const fit = (share, W, max) => { const w = $('word'); w.style.fontSize = '100px'; const k = (share * W) / Math.max(1, w.offsetWidth); w.style.fontSize = `${Math.min(max, 100 * k)}px`; };
+  function frame(t) {
+    const W = innerWidth, H = innerHeight, u = t - IN, m = W * 0.06;
+    const a = (s, len = 0.5) => out((u - s) / len);
+    const photo = $('photo'), subject = $('subject'), word = $('word');
+    for (const id of ['circle', 'bar', 'window', 'subject', 'rule']) $(id).style.display = '';
+    if (!IMAGE) $('window').style.display = 'none';
+    if (!SUBJECT) subject.style.display = 'none';
+    const small = H * 0.018;
+    for (const id of ['kicker', 'index', 'note']) $(id).style.fontSize = `${small}px`;
+    $('kicker').style.fontSize = `${H * 0.026}px`;
+    if (LAYOUT === 'crop') {
+      hide('circle', 'bar');
+      box($('window'), 0, 0, W, H); box(photo, 0, 0, W, H);
+      photo.style.opacity = String(0.35 * a(0, 0.6));
+      fit(1.35, W, H * 0.55);
+      box(word, (W - word.offsetWidth) / 2 + (1 - a(0.1, 0.6)) * W * 0.25, H * 0.42 - word.offsetHeight / 2, null, null);
+      box(subject, 0, H * 0.08, W, H * 0.92);
+    } else if (LAYOUT === 'dark') {
+      hide('circle');
+      box($('window'), 0, 0, W, H); box(photo, 0, 0, W, H);
+      photo.style.opacity = String(0.9 * a(0, 0.6));
+      box($('bar'), m, H * 0.12, W * 0.18 * a(0.15, 0.5), H * 0.006);
+      fit(0.95, W, H * 0.3);
+      box(word, m, H * 0.92 - word.offsetHeight + (1 - a(0.25, 0.5)) * H * 0.08, null, null);
+      box(subject, 0, H * 0.1, W, H * 0.9);
+    } else if (LAYOUT === 'frame') {
+      hide('circle', 'bar');
+      const fw = W * 0.72, fh = H * 0.5;
+      box($('window'), (W - fw) / 2, H * 0.16, fw, fh * a(0, 0.6)); box(photo, 0, 0, fw, fh);
+      fit(0.8, W, H * 0.16);
+      box(word, (W - word.offsetWidth) / 2, H * 0.7 + (1 - a(0.3, 0.5)) * H * 0.05, null, null);
+      box(subject, (W - fw) / 2, H * 0.06, fw, fh + H * 0.1);
+    } else {
+      hide('bar');
+      const r = Math.min(W, H) * 0.34 * back((u - 0.05) / 0.55);
+      box($('circle'), W / 2 - r, H * 0.42 - r, r * 2, r * 2);
+      if (IMAGE && !SUBJECT) { const s = Math.min(W, H) * 0.6; box($('window'), (W - s) / 2, H * 0.42 - s / 2, s, s); box(photo, 0, 0, s, s); $('window').style.clipPath = `circle(${a(0.1, 0.6) * 50}% at 50% 50%)`; }
+      else hide('window');
+      fit(0.86, W, H * 0.18);
+      box(word, (W - word.offsetWidth) / 2, H * 0.72 + (1 - a(0.3, 0.45)) * H * 0.06, null, null);
+      box(subject, 0, H * 0.12, W, H * 0.62);
+    }
+    /* the subject rises into place; the word is revealed from below (a mask, as a poster being printed) */
+    subject.style.transform = `translateY(${(1 - a(0.2, 0.6)) * H * 0.06}px)`;
+    subject.style.opacity = String(a(0.2, 0.3));
+    word.style.clipPath = `inset(${(1 - a(0.3, 0.45)) * 100}% 0 0 0)`;
+    box($('kicker'), m, (LAYOUT === 'dark' ? H * 0.92 - word.offsetHeight - H * 0.05 : parseFloat(word.style.top) - H * 0.045), null, null);
+    $('kicker').style.opacity = String(a(0.45, 0.3));
+    box($('rule'), m, H * 0.055, (W - 2 * m) * a(0, 0.7), 1.5);
+    box($('index'), m, H * 0.065, null, null); box($('note'), W - m - $('note').offsetWidth, H * 0.065, null, null);
+    $('index').style.opacity = $('note').style.opacity = String(a(0.3, 0.4));
+  }
+  window.film = { duration: 3, ready, frame };
+  frame(0);
+})();
+</script>
+</body>
+</html>

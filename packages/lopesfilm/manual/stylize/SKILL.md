@@ -1,6 +1,6 @@
 ---
 name: stylize
-description: Drawn and stylized looks - footage made to look like anime or a cartoon (cel shading, ink lines), a pencil sketch, a comic book; anime speed lines, impact frames and sound words; animation on twos. Read it when the person asks for an anime, cartoon, drawn, sketch, comic, manga or hand-made look, or for anime effects on a video.
+description: Drawn and stylized looks - footage made to look like anime or a cartoon (cel shading, ink lines), a pencil sketch, a comic book; paper collage animation (cut-out photos with sticker or torn edges, stop-motion, a sketch turned into a collage); anime speed lines, impact frames and sound words; animation on twos. Read it when the person asks for an anime, cartoon, drawn, sketch, comic, manga, collage, cut-out, vintage paper or hand-made look, or for anime effects on a video.
 category: motion
 ---
 
@@ -30,5 +30,14 @@ Make a styled copy of the shot under `assets/video/` (`<name>-anime.mp4` and so 
 Lines re-draw on twos (12 per second); keep it.
 
 Anime rhythm: a held pose, then the hit; a freeze frame with the sound word; a slow beat before the big move. Comic: panels are clips side by side with a white gutter and a black border (`border: 6px solid #000`), each a different shot or moment, with speech text in a rounded white box.
+
+## Paper collage
+
+A scene of cut-out pictures on paper, moving like stop-motion: vintage photos with a white sticker edge, torn photos and newspaper, birds and clouds drifting, a ship rocking, a moon. From a sketch, a storyboard or a line: each thing drawn or named becomes a cut-out.
+
+1. The pictures: the person's, `get image-search` (old photos, engravings, public-domain archives), or `get image` ("vintage photograph of …, isolated"). Take the background out of every object (`lopesfilm get cutout`); rectangle photos and newspapers keep theirs and get a torn edge.
+2. `collage.html` (this skill's folder) to `scenes/collage-01.html`; write one `<img class="cut">` per cut-out, far first, each with where it sits, when it arrives, from where, its depth and sway (the page's first comment says each). `data-paper="none"` lays it over footage.
+3. Rhythm: one or two cut-outs arrive on each beat of the voice, never all at once; the scene holds on twos. Newsprint, halftone and serif headlines (a page of `design`) suit it; colours stay warm and faded.
+4. Before/after: the sketch it came from as the "before" (`depth` skill, before and after).
 
 Drawing a scene from nothing (a cartoon, a little story) is the craft skill's drawn graphics, or the `animate` skill in Discover.
