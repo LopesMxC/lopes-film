@@ -18,10 +18,22 @@ export interface ReleaseNote { kind: NoteKind; text: string }
 export interface ReleaseNotes { version: string; date: string; notes: Record<Exclude<Language, 'pt-BR'>, ReleaseNote[]> & Partial<Record<'pt-BR', ReleaseNote[]>> }
 
 export const RELEASE: ReleaseNotes = {
-  "version": "0.3.240",
-  "date": "2026-12-16",
+  "version": "0.3.243",
+  "date": "2026-12-17",
   "notes": {
     "en": [
+      {
+        "kind": "new",
+        "text": "Cut out one object in a busy scene: drag a box round it or click on it (a file's tools, \"Cut out an object\"; the agent can do it too). Works on pictures and on video, where the object is followed through the clip. Needs SlimSAM, in Settings → Services → Local services."
+      },
+      {
+        "kind": "improved",
+        "text": "Cleaner background removal: MODNet, a model made for people (hair, soft edges), in Settings → Services → Local services; edges refined on the picture itself, no halo, steady from frame to frame, and videos at their own frame rate."
+      },
+      {
+        "kind": "new",
+        "text": "3D promo: a 3D scene with extruded words, a phone showing your app and a lit logo badge, a camera flying through them with depth of field, motion blur and neon glow."
+      },
       {
         "kind": "new",
         "text": "Poster reels (a voice-over as editorial posters), paper collage animation, a face-tracking frame with pinned words, a satin ribbon round the person, and putting the person in a new room."
@@ -54,6 +66,18 @@ export const RELEASE: ReleaseNotes = {
     "pt-BR": [
       {
         "kind": "new",
+        "text": "Recorte de um objeto em cena poluída: arraste uma caixa em volta dele ou clique nele (ferramentas do arquivo, \"Recortar objeto\"; o agente também faz). Funciona em fotos e em vídeo, onde o objeto é seguido pelo clipe. Precisa do SlimSAM, em Configurações → Serviços → Serviços locais."
+      },
+      {
+        "kind": "improved",
+        "text": "Recorte de fundo mais limpo: MODNet, modelo feito para pessoas (cabelo, bordas suaves), em Configurações → Serviços → Serviços locais; borda refinada na própria imagem, sem halo, estável de um quadro para o outro, e vídeos na própria taxa de quadros."
+      },
+      {
+        "kind": "new",
+        "text": "Promo 3D: cena 3D com palavras extrudadas, celular mostrando seu app e selo de logo iluminado, com a câmera voando entre eles, desfoque de profundidade, rastro de movimento e neon."
+      },
+      {
+        "kind": "new",
         "text": "Poster reel (a narração vira pôsteres editoriais), animação de colagem de papel, mira que segue o rosto com palavras presas, fita em volta da pessoa e trocar o ambiente atrás dela."
       },
       {
@@ -82,6 +106,18 @@ export const RELEASE: ReleaseNotes = {
       }
     ],
     "es": [
+      {
+        "kind": "new",
+        "text": "Recorta un objeto en una escena recargada: arrastra un cuadro a su alrededor o haz clic en él (herramientas del archivo, \"Recortar objeto\"; el agente también puede). Funciona en fotos y en vídeo, donde el objeto se sigue a lo largo del clip. Necesita SlimSAM, en Ajustes → Servicios → Servicios locales."
+      },
+      {
+        "kind": "improved",
+        "text": "Recorte de fondo más limpio: MODNet, un modelo hecho para personas (cabello, bordes suaves), en Ajustes → Servicios → Servicios locales; bordes refinados sobre la propia imagen, sin halo, estables entre fotogramas, y vídeos a su propia frecuencia."
+      },
+      {
+        "kind": "new",
+        "text": "Promo 3D: una escena 3D con palabras extruidas, un teléfono con tu app y una insignia de logo iluminada, con la cámara volando entre ellos, profundidad de campo, desenfoque de movimiento y neón."
+      },
       {
         "kind": "new",
         "text": "Reels de pósters (la voz en off como pósters editoriales), animación de collage de papel, un marco que sigue la cara con palabras, una cinta alrededor de la persona y llevarla a otra habitación."
@@ -114,6 +150,18 @@ export const RELEASE: ReleaseNotes = {
     "zh-CN": [
       {
         "kind": "new",
+        "text": "在杂乱场景中抠出单个物体：在它周围拖一个框或点击它（文件工具“抠出物体”，智能体也能做）。适用于图片和视频，视频中会在整个片段里跟踪该物体。需要在 设置 → 服务 → 本地服务 中安装 SlimSAM。"
+      },
+      {
+        "kind": "improved",
+        "text": "更干净的抠图：专为人物打造的 MODNet（头发、柔和边缘），在 设置 → 服务 → 本地服务；边缘按原图细化、无光晕、逐帧稳定，视频保持原帧率。"
+      },
+      {
+        "kind": "new",
+        "text": "3D 宣传片：立体文字、展示你的应用的手机和发光的标志徽章组成的 3D 场景，镜头在其间飞行，带景深、运动模糊和霓虹光。"
+      },
+      {
+        "kind": "new",
         "text": "海报短片（旁白变成编辑风海报）、纸拼贴动画、跟踪人脸的取景框与文字、环绕人物的缎带，以及给人物换背景房间。"
       },
       {
@@ -144,6 +192,18 @@ export const RELEASE: ReleaseNotes = {
     "ja": [
       {
         "kind": "new",
+        "text": "ごちゃごちゃした場面から一つの物を切り抜き：枠で囲むかクリックするだけ（ファイルのツール「オブジェクトを切り抜く」、エージェントも可）。写真と動画に対応し、動画では物をクリップ全体で追跡します。設定 → サービス → ローカルサービスの SlimSAM が必要です。"
+      },
+      {
+        "kind": "improved",
+        "text": "背景の切り抜きがきれいに：人物向けモデル MODNet（髪、やわらかい輪郭）を 設定 → サービス → ローカルサービス に。輪郭を画像に合わせて補正し、にじみなし、フレーム間で安定、動画は元のフレームレートで。"
+      },
+      {
+        "kind": "new",
+        "text": "3D プロモ：立体文字、アプリを映すスマホ、光るロゴバッジの 3D シーンを、カメラが被写界深度・モーションブラー・ネオンとともに飛び抜けます。"
+      },
+      {
+        "kind": "new",
         "text": "ポスターリール（ナレーションを編集デザインのポスターに）、紙のコラージュアニメ、顔を追うフレームと文字、人物を巻くリボン、人物を別の部屋へ。"
       },
       {
@@ -172,6 +232,18 @@ export const RELEASE: ReleaseNotes = {
       }
     ],
     "ko": [
+      {
+        "kind": "new",
+        "text": "복잡한 장면에서 물체 하나만 잘라내기: 주위에 상자를 그리거나 클릭하세요(파일 도구 \"물체 잘라내기\", 에이전트도 가능). 사진과 동영상에서 작동하며, 동영상에서는 물체를 클립 전체에서 따라갑니다. 설정 → 서비스 → 로컬 서비스의 SlimSAM이 필요합니다."
+      },
+      {
+        "kind": "improved",
+        "text": "더 깔끔한 배경 제거: 인물용 모델 MODNet(머리카락, 부드러운 가장자리)을 설정 → 서비스 → 로컬 서비스에서. 가장자리를 이미지에 맞춰 다듬고, 후광 없이, 프레임 간 안정적이며, 영상은 원래 프레임 속도로."
+      },
+      {
+        "kind": "new",
+        "text": "3D 프로모: 입체 글자, 앱을 보여 주는 휴대폰, 빛나는 로고 배지로 된 3D 장면을 카메라가 피사계 심도, 모션 블러, 네온과 함께 날아다닙니다."
+      },
       {
         "kind": "new",
         "text": "포스터 릴(내레이션을 에디토리얼 포스터로), 종이 콜라주 애니메이션, 얼굴을 따라가는 프레임과 글자, 인물을 감싸는 리본, 인물을 다른 방으로 옮기기."

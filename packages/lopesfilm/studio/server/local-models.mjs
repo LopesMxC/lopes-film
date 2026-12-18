@@ -29,6 +29,8 @@ const ABOUT = {
   'whisper-small': { kind: 'asr', name: 'Whisper Small', by: 'OpenAI', site: 'github.com/openai/whisper', license: 'MIT', memoryMb: 1800 },
   'whisper-large-v3-turbo': { kind: 'asr', name: 'Whisper Large v3 Turbo', by: 'OpenAI', site: 'github.com/openai/whisper', license: 'MIT', memoryMb: 2400 },
   'isnet-general': { kind: 'cutout', name: 'IS-Net', by: 'Xuebin Qin et al.', site: 'github.com/xuebinqin/DIS', license: 'Apache-2.0', memoryMb: 1500 },
+  'modnet-portrait': { kind: 'cutout', name: 'MODNet', by: 'Zhanghan Ke et al.', site: 'github.com/ZHKKKe/MODNet', license: 'Apache-2.0', memoryMb: 600 },
+  slimsam: { kind: 'cutout', name: 'SlimSAM', by: 'Zigeng Chen et al.', site: 'github.com/czg1225/SlimSAM', license: 'Apache-2.0', memoryMb: 2200 },
 };
 
 /** Every model, as Settings shows it. */

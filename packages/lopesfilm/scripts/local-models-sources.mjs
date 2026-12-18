@@ -2,7 +2,7 @@
 // @ts-check
 /**
  * library/local-models.json (the files of each Local model: size and sha256) and library/model-sources.json (where each
- * file is fetched from), read from the models' own homes: Hugging Face (Whisper, IS-Net) and the npm packages'
+ * file is fetched from), read from the models' own homes: Hugging Face (Whisper, IS-Net, MODNet, SlimSAM) and the npm packages'
  * files on jsDelivr (onnxruntime-web, transformers.js). Large files take the sha256 Hugging Face publishes for them
  * (its LFS oid), so nothing big is downloaded here; the small ones are fetched once and hashed.
  *
@@ -32,6 +32,10 @@ const MODELS = [
   { id: 'whisper-large-v3-turbo', files: whisper('whisper-large-v3-turbo', 'onnx-community/whisper-large-v3-turbo_timestamped') },
   /* IS-Net general use, int8 (Apache-2.0): BiRefNet-lite needs more memory at 1024 than a WebAssembly runtime has (4 GB) */
   { id: 'isnet-general', files: [...RUNTIME, { path: 'models/isnet-general/model.onnx', url: hf('Ko033/isnet-general-use-onnx', 'onnx/model_quantized.onnx') }] },
+  /* MODNet portrait matting, fp32 (Apache-2.0): made for people, hair and soft edges; small and fast enough for video */
+  { id: 'modnet-portrait', files: [...RUNTIME, { path: 'models/modnet-portrait/model.onnx', url: hf('Xenova/modnet', 'onnx/model.onnx') }] },
+  /* SlimSAM (Segment Anything, pruned; Apache-2.0): one thing in a busy picture, picked by a box or a point */
+  { id: 'slimsam', files: [...RUNTIME, ...['vision_encoder.onnx', 'prompt_encoder_mask_decoder.onnx'].map((f) => ({ path: `models/slimsam/onnx/${f}`, url: hf('Xenova/slimsam-77-uniform', `onnx/${f}`) }))] },
 ];
 
 /** @type {Map<string, Map<string, { size: number, oid: string | null }>>} */

@@ -10,7 +10,9 @@ The look: the person stands *inside* the graphics. Words wind round them, sit be
 
 1. a comment card (`comment-card.html`), the first 2-3 s only
 2. what goes **in front** of the person: the front half of a spiral, a word that pops out
-3. the **cut-out person**: `lopesfilm get cutout-video --src assets/a.mp4 --fps 25` (a transparent WebM, the same length; at most 240 frames, so 9.6 s at 25 fps: do it per shot, on the shot that needs it, and trim the source clip first)
+3. the **cut-out person**: `lopesfilm get cutout-video --src assets/a.mp4` (a transparent WebM, the same length, at the clip's rate up to 30 fps). With MODNet installed (Settings → Services → Local services; made for people: hair, soft edges, steady edge) up to 900 frames (30 s at 30 fps); with IS-Net alone 240. Do it per shot, on the shot that needs it, trimmed first. If the person asks for a better cut-out and MODNet is not installed, tell them to install it there
+
+   **A thing in a busy scene** (one person in a crowd, a product on a cluttered table, not the main subject): say which. Look at the picture or the first frame (`get video-watch`, or a still) and give `--box x0,y0,x1,y1` round it (0 to 1 of the picture; a tenth of margin is fine) and/or `--point x,y` on it (`;` between points, `!` in front of one off it): `get cutout --src assets/p.jpg --box 0.52,0.03,1,0.8`, `get cutout-video --src assets/a.mp4 --box ...` (the box on the first frame, followed through the clip; slow, at most 300 frames: trim first). It needs SlimSAM installed (Settings → Services → Local services). In Studio: the file's tools, "Cut out an object".
 4. what goes **behind** the person: the back half of the spiral, `inflated-text.html`, a 3D model
 5. the footage itself, graded
 

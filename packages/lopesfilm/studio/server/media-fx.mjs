@@ -92,36 +92,59 @@ export async function track(root, a) {
   } finally { await rm(tmp, { recursive: true, force: true }); }
 }
 
-const CUTOUT_MAX_FRAMES = 240;
+/** Frames a clip may have: MODNet is quick (about half a second a frame), IS-Net several times slower. */
+const CUTOUT_MAX_FRAMES = { 'modnet-portrait': 900, 'isnet-general': 240, slimsam: 300 };
 /**
- * The background taken out of a clip, frame by frame, with the local IS-Net (the same model as the picture cutout):
- * the frames become a transparent WebM. Slow: one model run per frame, so the clip is limited and sampled.
- * @param {string} root @param {{ src: string, out: string, fps?: number }} a @param {AbortSignal} [signal] @param {(line: string) => void} [say]
+ * The background taken out of a clip, frame by frame: MODNet when it is installed (made for people, keeps hair and
+ * soft edges), else IS-Net. Each frame's mask is steadied with the last one's and its edge refined on the frame
+ * (local-cutout.mjs); the frames become a transparent WebM at the clip's own rate (up to 30 fps). With `box` (x0,y0,x1,y1
+ * on the first frame): that one thing, followed through the clip and cut out by SlimSAM.
+ * @param {string} root @param {{ src: string, out: string, fps?: number, box?: string }} a @param {AbortSignal} [signal] @param {(line: string) => void} [say]
  */
 export async function cutoutVideo(root, a, signal = new AbortController().signal, say = () => {}) {
   const { default: local, runLocal } = await import('./providers/local.mjs');
   await local.refresh?.();
-  const model = (local.models?.cutout ?? [])[0];
-  if (!model) throw new Error('No local background model is installed: install IS-Net in Settings → Services → Local services.');
+  const models = local.models?.cutout ?? [];
+  const { modelEntry, modelOn, modelReady } = await import('../../src/local-models.mjs');
+  const { samPromptOf } = await import('../../src/local-cutout.mjs');
+  const box = a.box ? /** @type {number[]} */ (samPromptOf({ box: a.box }).box) : null;
+  const sam = modelEntry('slimsam');
+  if (box && !(sam && modelReady(sam) && modelOn(sam))) throw new Error('Cutting one thing out by a box needs SlimSAM: install it in Settings → Services → Local services.');
+  const model = box ? { id: 'slimsam', name: 'SlimSAM' } : (models.find((m) => m.id === 'modnet-portrait') ?? models[0]);
+  if (!model) throw new Error('No local background model is installed: install MODNet (people) or IS-Net in Settings → Services → Local services.');
   const input = inside(root, a.src);
   const info = await probe(input);
-  const fps = Math.min(info.fps, Math.max(1, a.fps ?? 12));
-  if (info.seconds * fps > CUTOUT_MAX_FRAMES) throw new Error(`that is ${Math.round(info.seconds * fps)} frames at ${fps} fps; the limit is ${CUTOUT_MAX_FRAMES} (cut the clip shorter, or lower --fps)`);
+  const fps = Math.min(info.fps, 30, Math.max(1, a.fps ?? 30));
+  const most = /** @type {Record<string, number>} */ (CUTOUT_MAX_FRAMES)[model.id] ?? 240;
+  if (info.seconds * fps > most) throw new Error(`that is ${Math.round(info.seconds * fps)} frames at ${fps} fps; the limit with ${model.name ?? model.id} is ${most} (cut the clip shorter, or lower --fps)`);
   const { rel, abs } = await target(root, 'video', a.out, 'webm', input);
   const tmp = await mkdtemp(join(tmpdir(), 'lopesfilm-vcut-'));
   try {
     await mkdir(join(tmp, 'in')); await mkdir(join(tmp, 'out'));
-    await ffmpeg(['-i', input, '-vf', `fps=${fps},scale='min(960,iw)':-2`, join(tmp, 'in', 'f%05d.png')], { what: 'reading the frames' }).done;
+    await ffmpeg(['-i', input, '-vf', `fps=${fps},scale='min(1280,iw)':-2`, join(tmp, 'in', 'f%05d.png')], { what: 'reading the frames' }).done;
     const names = (await readdir(join(tmp, 'in'))).filter((f) => f.endsWith('.png')).sort();
     if (!names.length) throw new Error('ffmpeg read no frames from that clip');
-    /* one model process for every frame (loading IS-Net per frame took longer than the frames themselves) */
-    await runLocal(['cutout-many', model.id, join(tmp, 'in'), join(tmp, 'out')], signal);
+    if (box) {
+      /* the box followed through the clip (subject-track, its JSON kept in the project), one box per frame read */
+      say('following the thing through the clip');
+      const tracked = await trackSubject(root, { src: a.src, out: `${a.out}-track`, x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] });
+      const path = JSON.parse(await readFile(inside(root, tracked.src), 'utf8'));
+      const boxes = names.map((_, k) => {
+        const f = path.frames[Math.min(path.frames.length - 1, Math.round((k / fps) * path.fps))];
+        return [f.x, f.y, f.x + f.w, f.y + f.h];
+      });
+      await writeFile(join(tmp, 'boxes.json'), JSON.stringify(boxes));
+      await runLocal(['sam-many', '-', join(tmp, 'in'), join(tmp, 'out'), join(tmp, 'boxes.json')], signal);
+    } else {
+      /* one model process for every frame (loading IS-Net per frame took longer than the frames themselves) */
+      await runLocal(['cutout-many', model.id, join(tmp, 'in'), join(tmp, 'out')], signal);
+    }
     const made = (await readdir(join(tmp, 'out'))).filter((f) => f.endsWith('.png'));
     if (made.length < names.length) throw new Error(`the model cut out ${made.length} of ${names.length} frames`);
     say(`background: ${made.length} frames`);
-    await ffmpeg(['-framerate', String(fps), '-i', join(tmp, 'out', 'f%05d.png'), ...(info.audio ? ['-i', input, '-map', '0:v', '-map', '1:a?', '-c:a', 'libopus'] : []), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-shortest', abs], { what: 'putting the frames together' }).done;
+    await ffmpeg(['-framerate', String(fps), '-i', join(tmp, 'out', 'f%05d.png'), ...(info.audio ? ['-i', input, '-map', '0:v', '-map', '1:a?', '-c:a', 'libopus'] : []), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '20', '-row-mt', '1', '-shortest', abs], { what: 'putting the frames together' }).done;
   } finally { await rm(tmp, { recursive: true, force: true }); }
-  return { src: rel, frames: i0(a, fps, info), fps, model: model.id, note: 'A WebM with transparency, at a lower frame rate than the original.' };
+  return { src: rel, frames: i0(a, fps, info), fps, model: model.id, note: fps < info.fps ? 'A WebM with transparency, at a lower frame rate than the original.' : 'A WebM with transparency.' };
 }
 /** @param {any} a @param {number} fps @param {{ seconds: number }} info */
 const i0 = (a, fps, info) => Math.round(info.seconds * fps);

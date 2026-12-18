@@ -1,0 +1,21 @@
+{
+  "order": 29,
+  "category": "motion",
+  "icon": "layers",
+  "title": {
+    "en": "3D promo",
+    "pt-BR": "Promo 3D",
+    "zh-CN": "3D 宣传片",
+    "ja": "3D プロモ",
+    "ko": "3D 프로모",
+    "es": "Promo 3D"
+  },
+  "summary": {
+    "en": "3D motion promos: a camera flying through extruded 3D words, a 3D phone showing the app, a glowing logo badge, neon glow, depth of field and motion blur.",
+    "pt-BR": "Promo em motion 3D: câmera voando entre palavras 3D extrudadas, celular 3D com o app na tela, selo de logo brilhando, neon, desfoque de profundidade e rastro de movimento.",
+    "zh-CN": "3D 动态宣传片：镜头穿过立体文字、展示应用的 3D 手机、发光的标志徽章、霓虹光、景深与运动模糊。",
+    "ja": "3D モーションのプロモ：立体文字の間を飛ぶカメラ、アプリを映す 3D スマホ、光るロゴバッジ、ネオン、被写界深度とモーションブラー。",
+    "ko": "3D 모션 프로모: 입체 글자 사이를 나는 카메라, 앱을 보여 주는 3D 휴대폰, 빛나는 로고 배지, 네온, 피사계 심도와 모션 블러.",
+    "es": "Promo en motion 3D: cámara que vuela entre palabras 3D extruidas, un teléfono 3D con la app, una insignia de logo iluminada, neón, profundidad de campo y desenfoque de movimiento."
+  }
+}

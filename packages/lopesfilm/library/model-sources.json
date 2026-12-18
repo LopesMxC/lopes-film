@@ -17,5 +17,8 @@
  "models/whisper-large-v3-turbo/tokenizer_config.json": "https://huggingface.co/onnx-community/whisper-large-v3-turbo_timestamped/resolve/main/tokenizer_config.json",
  "models/whisper-large-v3-turbo/onnx/encoder_model_quantized.onnx": "https://huggingface.co/onnx-community/whisper-large-v3-turbo_timestamped/resolve/main/onnx/encoder_model_quantized.onnx",
  "models/whisper-large-v3-turbo/onnx/decoder_model_merged_quantized.onnx": "https://huggingface.co/onnx-community/whisper-large-v3-turbo_timestamped/resolve/main/onnx/decoder_model_merged_quantized.onnx",
- "models/isnet-general/model.onnx": "https://huggingface.co/Ko033/isnet-general-use-onnx/resolve/main/onnx/model_quantized.onnx"
+ "models/isnet-general/model.onnx": "https://huggingface.co/Ko033/isnet-general-use-onnx/resolve/main/onnx/model_quantized.onnx",
+ "models/modnet-portrait/model.onnx": "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx",
+ "models/slimsam/onnx/vision_encoder.onnx": "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder.onnx",
+ "models/slimsam/onnx/prompt_encoder_mask_decoder.onnx": "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/prompt_encoder_mask_decoder.onnx"
 }

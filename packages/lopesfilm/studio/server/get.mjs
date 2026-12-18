@@ -137,9 +137,9 @@ export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
     options: { src: { value: 'path', required: true, path: 'clip' }, question: { value: 'text', required: true } },
   },
   cutout: {
-    help: 'Take the background out of a picture in the project: the same picture as a PNG, what it is of kept and the rest transparent. Returns its path and size.',
+    help: 'Take the background out of a picture in the project: the same picture as a PNG, what it is of kept and the rest transparent. In a busy picture, or for a thing that is not its main subject, say which: --box x0,y0,x1,y1 round it and/or --point x,y on it (0 to 1 of the picture; several points split by ";", "!" in front of one off it), cut out by SlimSAM on this computer (look at the picture first to find where it is). Returns its path and size.',
     dir: 'assets/image', timeoutSec: 300,
-    options: { src: { value: 'path', required: true, path: 'picture' }, out },
+    options: { src: { value: 'path', required: true, path: 'picture' }, out, box: { value: 'x0,y0,x1,y1' }, point: { value: 'x,y' } },
   },
   'image-search': {
     help: 'Find pictures on the web and download them (1 to 8). Returns their paths and sizes.',
@@ -187,9 +187,9 @@ export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
     options: { src: { value: 'path', required: true, path: 'media' }, out, from: { value: 'n', min: 0 }, to: { value: 'n', min: 0 } },
   },
   'cutout-video': {
-    help: 'Take the background out of a short video on this computer (the local IS-Net, frame by frame, slow): a transparent WebM at --fps (default 12; at most 240 frames). Needs the local background model installed. Returns the new clip.',
-    dir: 'assets/video', timeoutSec: 3600,
-    options: { src: { value: 'path', required: true, path: 'media' }, out, fps: { value: 'n', min: 1, max: 30, integer: true, default: 12 } },
+    help: 'Take the background out of a video on this computer, frame by frame: MODNet when installed (people: hair and soft edges, steady from frame to frame; at most 900 frames), else IS-Net (slower; at most 240). One thing in a busy scene, or not the main subject: --box x0,y0,x1,y1 round it on the first frame (0 to 1 of the picture); it is followed through the clip and cut out by SlimSAM (slow: at most 300 frames). A transparent WebM at the clip\'s own rate up to 30 fps (--fps lower to make it quicker). Needs a local background model installed. Returns the new clip.',
+    dir: 'assets/video', timeoutSec: 7200,
+    options: { src: { value: 'path', required: true, path: 'media' }, out, fps: { value: 'n', min: 1, max: 30, integer: true }, box: { value: 'x0,y0,x1,y1' } },
   },
   stems: {
     help: 'Split a song on this computer by phase (no AI model, an approximation): --mode voice (the centre of the stereo picture) or instrumental (the rest). Returns the new sound.',

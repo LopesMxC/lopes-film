@@ -4,6 +4,7 @@ import { useT } from '@/i18n';
 import { formatClipDuration, formatFileSize, proxyText, type WorkspaceResource, type WorkspaceResourceKind } from '@/lib/workspace-resources';
 import { InspectorPanel } from './InspectorPanel';
 import { KIND_ICON } from './MediaPreview';
+import { ObjectPicker } from './ObjectPicker';
 
 /** A media file's properties, in the inspector's place. `url` is the file itself on the film origin (Download). */
 /** Runs one of Studio's tools on the file (`lopesfilm get <verb>`): the file it made, or why not. */
@@ -21,7 +22,7 @@ export function ResourceInspector({ file, url, width, onClose, run }: {
         <div className="min-w-0"><p className="whitespace-pre-wrap break-words text-[12px] font-medium">{file.name}</p><p className="mt-1 break-all text-[10px] leading-relaxed text-[var(--text-muted)]">{file.path}</p></div>
       </div>
       <AssetFields file={file} />
-      {run && (file.kind === 'audio' || file.kind === 'video' || file.kind === 'image') ? <AssetTools file={file} run={run} /> : null}
+      {run && (file.kind === 'audio' || file.kind === 'video' || file.kind === 'image') ? <AssetTools file={file} run={run} url={url} /> : null}
       <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-4 text-[11px]">
         <a href={url} download={file.name} className="flex items-center gap-1.5 rounded-md bg-[var(--bg-field)] px-2.5 py-2 hover:bg-[var(--bg-hover)]"><Download size={13} />{t('assets.download')}</a>
       </div>
@@ -115,8 +116,9 @@ const AGENT_ASSET = 'lopesfilm:agent-asset';
  * beside it (the original stays). When an agent runs one on this file, its control shows the run and its value
  * (the cursor works it, components/AgentCursor.tsx).
  */
-function AssetTools({ file, run }: { file: WorkspaceResource; run: AssetRun }) {
+function AssetTools({ file, run, url }: { file: WorkspaceResource; run: AssetRun; url: string }) {
   const t = useT();
+  const [picking, setPicking] = React.useState(false);
   const [lufs, setLufs] = React.useState(-16);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<{ ok: boolean; text: string } | null>(null);
@@ -172,7 +174,17 @@ function AssetTools({ file, run }: { file: WorkspaceResource; run: AssetRun }) {
         {video ? btn('eyes', t('assets.toolEyes'), 'eyes', { out: `${base}-olhos` }) : null}
         {file.kind === 'image' ? btn('upscale', t('assets.toolUpscale'), 'upscale', { out: `${base}-2x`, scale: 2 }) : null}
         {file.kind === 'image' ? btn('cutout', t('assets.toolCutout'), 'cutout', { out: `${base}-sem-fundo` }) : null}
+        {(video || file.kind === 'image') && !picking ? (
+          <button type="button" data-asset-tool="object" disabled={busy !== null} onClick={() => { setPicking(true); setNote(null); }}
+            className="flex h-8 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border)] px-2 text-[12px] text-[var(--text)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60">
+            {t('assets.toolObject')}
+          </button>
+        ) : null}
       </div>
+      {picking ? (
+        <ObjectPicker src={url} video={video} busy={busy === 'object'} onClose={() => setPicking(false)}
+          onRun={(args) => { void go('object', video ? 'cutout-video' : 'cutout', { out: `${base}-objeto`, ...args }); }} />
+      ) : null}
       <p className="text-[11px] text-[var(--text-faint)]">{t('assets.toolsHint')}</p>
       {note ? <p className={`text-[11px] ${note.ok ? 'text-[var(--ok,#3fb67a)]' : 'text-[var(--danger,#e5484d)]'}`}>{note.text}</p> : null}
     </section>

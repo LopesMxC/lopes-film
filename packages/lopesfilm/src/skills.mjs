@@ -107,7 +107,7 @@ const BUNDLED_MARK = '.bundled.json';
 /**
  * Put the skills released with this package among the installed ones (officialSkillsDir): each only once, so one the
  * person uninstalls stays uninstalled, and one they changed is never written over. Run as the app starts.
- * @param {{ from?: string, to?: string }} [where] → the names put there
+ * @param {{ from?: string, to?: string }} [where]: the names put there
  */
 export function seedBundledSkills({ from = bundledSkillsDir(), to = officialSkillsDir() } = {}) {
   /** @type {string[]} */
@@ -469,7 +469,7 @@ export const isAlways = (skill, prefs) => {
 };
 
 /** Lopes.Film's own skills by name, in the order agents are given them: how a film is made, its media, its canvas. */
-export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth', 'qc', 'brand-kit', 'depth', 'cinematic', 'stylize', 'poster']);
+export const CORE_SKILLS = Object.freeze(['edit', 'media', 'canvas', 'cutting', 'design', 'motion', 'gsap', 'remotion', 'shorts', 'ads', 'explainer', 'grading', 'sound', 'listen', 'freesound', 'dataviz', 'from-video', 'recreate', 'breakdown', 'economy', 'economy-input', 'economy-output', 'economy-prompt', 'caveman', 'craft', 'smooth', 'qc', 'brand-kit', 'depth', 'cinematic', 'stylize', 'poster', 'promo-3d']);
 
 /** Lopes.Film's own skills (coreSkillsDir), which every agent has unless turned off, in CORE_SKILLS's order. @returns {Skill[]} */
 export function coreSkills() {

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { modelEntry, modelOn, modelReady } from '../../../src/local-models.mjs';
 import { ffmpeg } from '../../../src/shared.mjs';
 import { timedWords } from '../../../src/local-asr.mjs';
+import { samPromptOf } from '../../../src/local-cutout.mjs';
 import { pyInstalled, runPyTool } from '../pytools.mjs';
 import { landing, madePicture, needed, round } from './common.mjs';
 import { hardwareNow } from '../hardware.mjs';
@@ -23,7 +24,8 @@ const NAME = 'Local services';
 /** Every model it could run, by kind, the default first. */
 const ALL = /** @type {Partial<Record<Verb, { id: string, name: string }[]>>} */ ({
   asr: [{ id: 'whisper-large-v3-turbo', name: 'Whisper Large v3 Turbo' }, { id: 'whisper-small', name: 'Whisper Small' }],
-  cutout: [{ id: 'isnet-general', name: 'IS-Net' }],
+  /* objects and products: IS-Net; people (a presenter's video, a portrait): MODNet */
+  cutout: [{ id: 'isnet-general', name: 'IS-Net' }, { id: 'modnet-portrait', name: 'MODNet' }],
 });
 
 /** Whisper's models as faster-whisper names them (it fetches them itself, the first time). */
@@ -125,11 +127,18 @@ export default {
         const src = needed(args, 'src');
         const path = landing('image', args.out, 'png');
         const out = join(tmp, 'cutout.png');
-        ctx.say(`Taking the background out on this computer with ${model.name}…`);
-        const { kept } = /** @type {{ kept: number }} */ (await runLocal(['cutout', model.id, join(ctx.root, src), out], ctx.signal));
-        const made = madePicture({ path, bytes: new Uint8Array(await readFile(out)), prompt: '', provider: 'local', model: model.id,
+        /* a box or a point: the one thing it shows, by SlimSAM (a busy picture, or not the main subject) */
+        const aimed = args.box || args.point;
+        const sam = modelEntry('slimsam');
+        if (aimed && !(sam && modelReady(sam) && modelOn(sam))) throw new Error('Cutting out by a box or a point needs SlimSAM: install it in Studio (Settings → Services → Local services).');
+        const by = aimed ? { id: 'slimsam', name: 'SlimSAM' } : model;
+        ctx.say(`Taking the background out on this computer with ${by.name}…`);
+        const { kept } = /** @type {{ kept: number }} */ (await runLocal(aimed
+          ? ['sam', '-', join(ctx.root, src), out, JSON.stringify(samPromptOf({ box: /** @type {string | undefined} */ (args.box), point: /** @type {string | undefined} */ (args.point) }))]
+          : ['cutout', model.id, join(ctx.root, src), out], ctx.signal));
+        const made = madePicture({ path, bytes: new Uint8Array(await readFile(out)), prompt: '', provider: 'local', model: by.id,
           notes: kept < 0.01 ? ['Almost nothing was kept: the model found no one thing the picture is of.'] : [] });
-        return { ...made, index: made.index.map((row) => ({ ...row, from: { mode: 'cutout', src, provider: 'local', model: model.id } })) };
+        return { ...made, index: made.index.map((row) => ({ ...row, from: { mode: 'cutout', src, provider: 'local', model: by.id } })) };
       }
       throw new Error(`${NAME} does not do ${verb}.`);
     } finally {

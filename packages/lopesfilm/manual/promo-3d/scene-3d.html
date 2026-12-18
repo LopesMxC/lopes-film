@@ -1,0 +1,193 @@
+<!doctype html>
+<!--
+  Scene 3D: a 3D motion shot built in the browser's own 3D (CSS 3D: real perspective, nothing to install). Objects stand
+  in a 3D world, a camera flies through them on keyframes; what is out of the camera's focus blurs (depth of field), a
+  fast camera smears (motion blur), lit things glow. A pure function of t.
+
+  Units: pixels of a 1080 px tall frame. The world's centre is 0 0 0; x right, y down, z towards the camera. A camera
+  at 0 0 1200 looking ahead sees things at z = 0 at their own size.
+
+  The objects, written inside #world (the agent writes them; far first is not needed):
+    <div class="w">text</div>               an extruded 3D word or line
+        data-size (160) letter height · data-color (#fff) · data-side (the extrusion's colour: the colour darkened)
+        data-depth extrusion in px (30% of the size) · data-glow 0..1 (0) a light round it in its colour · data-font (Inter 800)
+    <div class="phone"></div>               a phone: metal frame, glass, the screen showing data-screen (picture or video)
+        data-size (900) its height · data-screen (path relative to THIS page)
+    <div class="badge">text</div>           a rounded tile, lit from inside (an app icon, a logo badge)
+        data-size (300) · data-color (#2d6bff) · data-img (a logo PNG on it, optional) · data-glow (1)
+  Every object: data-pos "x y z" · data-rot "rx ry rz" in degrees · data-at (the second it arrives, 0) ·
+    data-from depth | pop | none (how it arrives: from far behind, scaling up, or already there) · data-out (the second it
+    leaves, none) · data-spin "rx ry rz" degrees a second it keeps turning (none).
+
+  On <body>:
+    data-cam     the camera's keyframes, JSON: [{"t":0,"pos":[0,0,1400],"rot":[0,0,0]},{"t":2.5,"pos":[200,-80,700],"rot":[-5,20,0]}]
+                 eased in and out between them; "focus" (px from the camera, default its distance to 0 0 0) per keyframe too
+    data-dof     how strongly out-of-focus things blur, 0..2 (1)   data-smear  motion blur, 0..2 (1)
+    data-bg      the ground: a colour, or two for a radial light ("#0a3cff #000814") (#000)
+    data-backtext  giant outlined words far behind, drifting (none)       data-bars  vertical bars in front, a count (0)
+  Author: Lopes.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #back { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #back span { font: 900 1px 'Inter', 'Segoe UI', sans-serif; color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.14); white-space: nowrap; letter-spacing: -0.04em; }
+  #cam { position: absolute; inset: 0; transform-style: preserve-3d; }
+  #world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+  #world > * { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+  .slice { position: absolute; left: 0; top: 0; transform-style: flat; backface-visibility: visible; }
+  .w .slice { white-space: nowrap; line-height: 1; }
+  #bars { position: absolute; inset: 0; pointer-events: none; }
+  #bars i { position: absolute; top: -5%; height: 110%;
+    background: linear-gradient(90deg, #050505 0%, #3a3a3e 38%, #8c8c92 50%, #2a2a2e 64%, #050505 100%); box-shadow: 0 0 30px rgba(0,0,0,.8); }
+</style>
+</head>
+<body data-bg="#0a3cff #000814" data-cam='[{"t":0,"pos":[0,0,1500],"rot":[0,0,0]},{"t":3,"pos":[0,0,1100],"rot":[0,0,0]}]'>
+<div id="back"><span></span></div>
+<div id="cam"><div id="world">
+  <div class="w" data-pos="0 0 0" data-color="#f5c64a" data-glow=".8" data-from="depth">And I'm</div>
+</div></div>
+<div id="bars"></div>
+<script>
+(() => {
+  const d = document.body.dataset, P = 1200;
+  const nums = (s, n, f = 0) => { const a = String(s ?? '').trim().split(/[\s,]+/).map(Number); return Array.from({ length: n }, (_, i) => (Number.isFinite(a[i]) ? a[i] : f)); };
+  const num = (v, f) => { const n = parseFloat(v); return Number.isFinite(n) ? n : f; };
+  let cams = []; try { cams = JSON.parse(d.cam || '[]'); } catch (e) { console.warn('scene-3d: data-cam is not JSON', e); }
+  if (!cams.length) cams = [{ t: 0, pos: [0, 0, P], rot: [0, 0, 0] }];
+  const DOF = num(d.dof, 1), SMEAR = num(d.smear, 1), BARS = Math.round(num(d.bars, 0));
+  /* the ground */
+  const bg = (d.bg || '#000').split(/\s+/);
+  document.body.style.background = bg.length > 1 ? `radial-gradient(ellipse at 50% 45%, ${bg[0]} 0%, ${bg[1]} 70%)` : bg[0];
+  const back = document.querySelector('#back span'); back.textContent = d.backtext || '';
+  /* the bars */
+  const barsEl = document.getElementById('bars');
+  for (let i = 0; i < BARS; i++) barsEl.appendChild(document.createElement('i'));
+  /* build each object's slices: a stack along z makes the solid; the front one carries the face */
+  const objs = [...document.querySelectorAll('#world > *')].map((el) => {
+    const kind = el.classList.contains('phone') ? 'phone' : el.classList.contains('badge') ? 'badge' : 'w';
+    const o = { el, kind, pos: nums(el.dataset.pos, 3), rot: nums(el.dataset.rot, 3), spin: nums(el.dataset.spin, 3), at: num(el.dataset.at, 0),
+      out: num(el.dataset.out, Infinity), from: el.dataset.from || 'depth', slices: [], media: null };
+    const text = el.textContent.trim(); el.textContent = '';
+    const color = el.dataset.color || (kind === 'badge' ? '#2d6bff' : '#ffffff'), glow = num(el.dataset.glow, kind === 'badge' ? 1 : 0);
+    const size = num(el.dataset.size, kind === 'phone' ? 900 : kind === 'badge' ? 300 : 160);
+    const depth = num(el.dataset.depth, size * (kind === 'phone' ? 0.06 : kind === 'badge' ? 0.2 : 0.3)), n = Math.max(2, Math.min(40, Math.round(depth / 2.5)));
+    const side = el.dataset.side || `color-mix(in srgb, ${color} 45%, black)`;
+    for (let i = n - 1; i >= 0; i--) {
+      const s = el.appendChild(document.createElement('div')); s.className = 'slice'; s.dataset.z = String(-(i / (n - 1)) * depth);
+      const front = i === 0;
+      if (kind === 'w') {
+        Object.assign(s.style, { font: el.dataset.font ? el.dataset.font : `800 ${size}px 'Inter', 'Segoe UI', sans-serif`, letterSpacing: '-0.03em', color: front ? color : side });
+        s.textContent = text;
+        if (front && glow > 0) s.style.textShadow = `0 0 ${size * 0.08}px ${color}, 0 0 ${size * 0.25 * glow}px ${color}, 0 0 ${size * 0.6 * glow}px color-mix(in srgb, ${color} 60%, transparent)`;
+        if (front) s.style.backgroundImage = 'none';
+      } else if (kind === 'badge') {
+        const r = size * 0.24;
+        Object.assign(s.style, { width: `${size}px`, height: `${size}px`, borderRadius: `${r}px`, background: front ? `linear-gradient(160deg, color-mix(in srgb, ${color} 70%, white), ${color} 55%, color-mix(in srgb, ${color} 60%, black))` : side });
+        if (front) {
+          s.style.boxShadow = `inset 0 2px 0 rgba(255,255,255,.4), 0 0 ${size * 0.25 * glow}px ${color}, 0 0 ${size * 0.7 * glow}px color-mix(in srgb, ${color} 55%, transparent)`;
+          s.style.display = 'grid'; s.style.placeItems = 'center'; s.style.overflow = 'hidden';
+          if (el.dataset.img) { const img = s.appendChild(document.createElement('img')); img.src = el.dataset.img; img.style.width = '72%'; o.media = img; }
+          else { s.textContent = text; Object.assign(s.style, { font: `900 ${size * 0.26}px 'Inter', sans-serif`, color: '#fff', letterSpacing: '-0.03em' }); }
+        }
+      } else {
+        const w = size * 0.48, r = w * 0.17;
+        Object.assign(s.style, { width: `${w}px`, height: `${size}px`, borderRadius: `${r}px`,
+          background: front ? '#0b0b0d' : `linear-gradient(90deg, #4d4f55, #c9ccd3 30%, #6b6d74 55%, #d9dbe0 80%, #55575d)` });
+        if (front) {
+          s.style.boxShadow = 'inset 0 0 0 3px #9da0a8, inset 0 0 0 7px #0b0b0d';
+          const screen = s.appendChild(document.createElement('div'));
+          Object.assign(screen.style, { position: 'absolute', inset: `${w * 0.035}px`, borderRadius: `${r * 0.8}px`, overflow: 'hidden', background: '#111' });
+          const src = el.dataset.screen || '';
+          if (src) {
+            const video = /\.(mp4|webm|mov|m4v)$/i.test(src), m = screen.appendChild(document.createElement(video ? 'video' : 'img'));
+            Object.assign(m.style, { width: '100%', height: '100%', objectFit: 'cover' }); m.src = src;
+            if (video) { m.muted = true; m.preload = 'auto'; }
+            o.media = m;
+          }
+          const island = screen.appendChild(document.createElement('div'));
+          Object.assign(island.style, { position: 'absolute', left: '50%', top: `${size * 0.018}px`, width: `${w * 0.3}px`, height: `${size * 0.03}px`, marginLeft: `${-w * 0.15}px`, borderRadius: '999px', background: '#000' });
+          const glare = screen.appendChild(document.createElement('div'));
+          Object.assign(glare.style, { position: 'absolute', inset: 0, background: 'linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 35%)' });
+        }
+      }
+      o.slices.push(s);
+    }
+    return o;
+  });
+  const ready = Promise.all([document.fonts ? document.fonts.ready : null, ...objs.filter((o) => o.media).map((o) => new Promise((done) => {
+    const m = o.media; if (m.tagName === 'IMG' ? m.complete : m.readyState >= 2) return done();
+    m.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadeddata', done, { once: true }); m.addEventListener('error', done, { once: true });
+  }))]).then(() => objs.forEach((o) => o.slices.forEach((s) => { s.style.marginLeft = `${-s.offsetWidth / 2}px`; s.style.marginTop = `${-s.offsetHeight / 2}px`; })));
+
+  /* the camera at t: eased between keyframes */
+  const ease = (u) => u * u * (3 - 2 * u);
+  function camAt(t) {
+    let i = cams.findIndex((k) => k.t > t);
+    if (i === -1) i = cams.length; if (i === 0) i = 1;
+    const a = cams[Math.max(0, i - 1)], b = cams[Math.min(cams.length - 1, i)];
+    const u = b === a ? 0 : ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
+    const mix = (x, y) => x.map((v, k) => v + ((y?.[k] ?? v) - v) * u);
+    const pos = mix(a.pos ?? [0, 0, P], b.pos), rot = mix(a.rot ?? [0, 0, 0], b.rot);
+    const fa = a.focus ?? Math.hypot(...(a.pos ?? [0, 0, P])), fb = b.focus ?? Math.hypot(...(b.pos ?? [0, 0, P]));
+    return { pos, rot, focus: fa + (fb - fa) * u };
+  }
+  const rad = Math.PI / 180;
+  /* a world point in the camera's space: its distance ahead of the camera is -z */
+  function toCam(p, c) {
+    let [x, y, z] = [p[0] - c.pos[0], p[1] - c.pos[1], p[2] - c.pos[2]];
+    const ry = -c.rot[1] * rad, rx = -c.rot[0] * rad;
+    [x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
+    [y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)];
+    return [x, y, z];
+  }
+  const spring = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-6 * u) * Math.cos(7 * u));
+  const world = document.getElementById('world'), cam = document.getElementById('cam');
+
+  async function frame(t) {
+    const W = innerWidth, H = innerHeight, k = H / 1080;
+    cam.style.perspective = `${P * k}px`;
+    const c = camAt(t), c0 = camAt(Math.max(0, t - 1 / 30));
+    world.style.transform = `scale3d(${k},${k},${k}) translateZ(${P}px) rotateZ(${-c.rot[2]}deg) rotateX(${-c.rot[0]}deg) rotateY(${-c.rot[1]}deg) translate3d(${-c.pos[0]}px, ${-c.pos[1]}px, ${-c.pos[2]}px)`;
+    /* how fast the camera moves, in px of the frame a frame: the smear */
+    const speed = Math.hypot(...c.pos.map((v, i) => v - c0.pos[i])) * 0.15 + Math.hypot(...c.rot.map((v, i) => v - c0.rot[i])) * 2.2;
+    const smear = Math.min(10, speed * 0.05 * SMEAR);
+    const seeks = [];
+    for (const o of objs) {
+      const arrive = o.from === 'none' ? 1 : spring((t - o.at) / 0.7), leave = Math.min(1, Math.max(0, (t - o.out) / 0.4));
+      const pos = [...o.pos]; let scale = 1;
+      if (o.from === 'depth') pos[2] -= (1 - arrive) * 900; else if (o.from === 'pop') scale = Math.max(0.001, arrive);
+      pos[2] -= leave * 600;
+      const rot = o.rot.map((v, i) => v + o.spin[i] * Math.max(0, t - o.at));
+      o.el.style.transform = `translate3d(${pos[0]}px, ${pos[1]}px, ${pos[2]}px) rotateY(${rot[1]}deg) rotateX(${rot[0]}deg) rotateZ(${rot[2]}deg) scale(${scale})`;
+      o.el.style.visibility = t < o.at || leave >= 1 ? 'hidden' : 'visible';
+      const fade = Math.min(1, Math.max(0, t - o.at) / 0.2) * (1 - leave);
+      /* depth of field: blur grows with the distance from the focus plane */
+      const ahead = -toCam(pos, c)[2], blur = Math.min(18, (Math.abs(ahead - c.focus) / Math.max(1, c.focus)) * 14 * DOF) + smear;
+      for (const s of o.slices) {
+        s.style.transform = `translateZ(${s.dataset.z}px)`;
+        s.style.filter = blur > 0.3 ? `blur(${(blur * k).toFixed(2)}px)` : 'none';
+        s.style.opacity = String(fade);
+      }
+      if (o.media && o.media.tagName === 'VIDEO' && o.media.readyState >= 1) {
+        const want = Math.max(0, t - o.at) % Math.max(0.1, o.media.duration || 1);
+        if (Math.abs(o.media.currentTime - want) > 0.01) { o.media.currentTime = want; seeks.push(new Promise((done) => o.media.addEventListener('seeked', done, { once: true }))); }
+      }
+    }
+    /* behind: the giant outlined words drift slowly; in front: the bars, a little parallax with the camera */
+    back.style.fontSize = `${H * 0.5}px`;
+    back.style.transform = `translateX(${-t * 20 * k - c.rot[1] * 4 * k}px)`;
+    [...barsEl.children].forEach((b, i) => {
+      const n = barsEl.children.length, w = W / n * 0.28;
+      b.style.width = `${w}px`; b.style.left = `${(i + 0.5) * (W / n) - w / 2 - c.pos[0] * 0.6 * k}px`;
+    });
+    await Promise.all(seeks);
+  }
+  window.film = { duration: Math.max(3, cams.at(-1).t + 0.5), ready, frame };
+  ready.then(() => frame(0));
+})();
+</script>
+</body>
+</html>
